@@ -183,11 +183,21 @@ defmodule UdinBilling.Admin do
   @spec search_users(String.t(), actor()) ::
           result([%{id: Ecto.UUID.t(), label: String.t()}]) | {:error, :not_configured}
   def search_users(query, actor) do
-    with :ok <- authorize(actor),
-         {module, function} <- Config.user_search() || {:error, :not_configured} do
-      matches = apply(module, function, [query])
-      {:ok, matches |> validate_matches!(module, function) |> Enum.take(@user_search_limit)}
+    with :ok <- authorize(actor) do
+      # A `case`, not a `with` fallback: `{:error, :not_configured}` is itself a two element
+      # tuple and would match `{module, function}`.
+      case Config.user_search() do
+        nil -> {:error, :not_configured}
+        {module, function} -> {:ok, run_user_search(module, function, query)}
+      end
     end
+  end
+
+  defp run_user_search(module, function, query) do
+    module
+    |> apply(function, [query])
+    |> validate_matches!(module, function)
+    |> Enum.take(@user_search_limit)
   end
 
   defp validate_matches!(matches, module, function) when is_list(matches) do
