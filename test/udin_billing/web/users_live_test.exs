@@ -158,6 +158,27 @@ defmodule UdinBilling.Web.UsersLiveTest do
       assert render(view) =~ "valid user id"
     end
 
+    test "without it, a search link opens the user by id", %{conn: conn} do
+      user = user_fixture()
+
+      {:ok, view, _html} = live(conn, "/admin/billing/users?q=#{user.id}")
+
+      assert render(view) =~ user.id
+      refute render(view) =~ "valid user id"
+    end
+
+    test "without it, a search link that isn't an id asks for one", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/billing/users?q=someone@example.com")
+
+      assert render(view) =~ "valid user id"
+    end
+
+    test "without it, searching says it isn't set up" do
+      admin = user_fixture(%{admin: true})
+
+      assert {:error, :not_configured} = UdinBilling.Admin.search_users("x", admin)
+    end
+
     test "an id still opens the user directly", %{conn: conn} do
       user = user_fixture()
 
