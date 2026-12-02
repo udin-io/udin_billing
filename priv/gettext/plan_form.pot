@@ -596,3 +596,33 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "year(s)"
 msgstr ""
+
+#: lib/udin_billing/web/plan_form.ex
+#, elixir-autogen, elixir-format
+msgid "App stores"
+msgstr ""
+
+#: lib/udin_billing/web/plan_form.ex
+#, elixir-autogen, elixir-format
+msgid "Direct payment"
+msgstr ""
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "It can't change once the plan has buyers."
+msgstr ""
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "Sold through"
+msgstr ""
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "Who charges buyers. Choose app stores for a plan sold in the App Store or Google Play: they set its price for each country, so it has no price here."
+msgstr ""
+
+#: lib/udin_billing/web/plan_form.ex
+#, elixir-autogen, elixir-format
+msgid "needed for plans sold through the app stores"
+msgstr ""

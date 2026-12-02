@@ -292,3 +292,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "refunded"
 msgstr ""
+
+#: lib/udin_billing/web/payments_live.ex
+#, elixir-autogen, elixir-format
+msgid "Paid in the App Store / Google Play"
+msgstr ""

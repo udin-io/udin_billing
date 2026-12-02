@@ -6,6 +6,11 @@ defmodule UdinBilling.Plan do
   ## Fields
     * `kind` - `:free` (the single default plan everyone has), `:one_time` or
       `:recurring`. Only kinds in `config :udin_billing, :modes` can be created.
+    * `sold_through` - `:direct` (default: a payment provider charges `price`, e.g. Paymob)
+      or `:stores` (the App Store and Google Play charge their own price per country). A
+      store plan has no `price`, `currency` or `original_price`, needs
+      `provider_product_ids`, and its purchases record no amount
+      (`UdinBilling.Changes.StorePlanHasNoPrice`).
     * `validity_unit` / `validity_count` - how long access lasts: a one-time bundle's
       length, or a subscription's billing period. Both nil = never ends.
     * `cycle_unit` / `cycle_count` - how often counters reset, from each user's own start
@@ -55,6 +60,7 @@ defmodule UdinBilling.Plan do
     :name,
     :description,
     :kind,
+    :sold_through,
     :price,
     :currency,
     :validity_unit,
@@ -89,6 +95,7 @@ defmodule UdinBilling.Plan do
       accept @editable_fields
       argument :features, :map, default: %{}
       change UdinBilling.Changes.DefaultCycle
+      change UdinBilling.Changes.StorePlanHasNoPrice
       change UdinBilling.Changes.SyncPlanFeatures
     end
 
@@ -98,6 +105,7 @@ defmodule UdinBilling.Plan do
       argument :features, :map
       require_atomic? false
       change UdinBilling.Changes.DefaultCycle
+      change UdinBilling.Changes.StorePlanHasNoPrice
       change UdinBilling.Changes.SyncPlanFeatures
     end
 
@@ -168,9 +176,24 @@ defmodule UdinBilling.Plan do
       where: [attribute_equals(:kind, :free)],
       message: "free plans must cost 0"
 
+    validate attribute_equals(:sold_through, :direct),
+      where: [attribute_equals(:kind, :free)],
+      message: "the free plan isn't sold through the app stores"
+
+    # Currency isn't checked here: a direct plan without one gets the default currency when
+    # it's saved, after these validations run.
+    validate present(:price),
+      where: [attribute_equals(:sold_through, :direct)],
+      message: "plans sold directly need a price"
+
     validate compare(:price, greater_than: 0),
-      where: [attribute_does_not_equal(:kind, :free)],
+      where: [
+        attribute_does_not_equal(:kind, :free),
+        attribute_equals(:sold_through, :direct)
+      ],
       message: "paid plans must have a price"
+
+    validate UdinBilling.Validations.StorePlanNeedsProductIds
 
     validate UdinBilling.Validations.OriginalPriceAbovePrice
 
@@ -198,14 +221,20 @@ defmodule UdinBilling.Plan do
       always pay `price`. Higher than `price` when set; may change on a plan with buyers.
       """
 
-    attribute :price, :decimal,
+    attribute :sold_through, :atom,
       allow_nil?: false,
+      default: :direct,
+      constraints: [one_of: [:direct, :stores]],
+      public?: true,
+      description: "Who charges the buyer: a payment provider at `price`, or the app stores"
+
+    # Empty on plans sold through the app stores, which charge their own price.
+    attribute :price, :decimal,
       default: Decimal.new(0),
       constraints: [min: 0],
       public?: true
 
     attribute :currency, :string,
-      allow_nil?: false,
       default: &UdinBilling.Config.default_currency/0,
       public?: true
 

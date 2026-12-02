@@ -20,6 +20,10 @@ defmodule UdinBilling.Changes.SnapshotPlan do
     for_sale_only? = changeset.action.name == :start
 
     case Ash.get(Plan, plan_id, authorize?: false) do
+      # The stores take the money for these: only their purchases are recorded, as paid.
+      {:ok, %Plan{sold_through: :stores}} when for_sale_only? ->
+        refuse(changeset, "plan is sold through the app stores, not a direct checkout")
+
       {:ok, %Plan{kind: :one_time, status: status} = plan}
       when status == :active or not for_sale_only? ->
         copy(changeset, plan)

@@ -30,6 +30,11 @@ defmodule UdinBilling.Web.Text do
   @spec price_not_set(String.t()) :: String.t()
   def price_not_set(locale), do: in_locale(locale, fn -> gettext("Price not set") end)
 
+  @doc "What a plan sold through the app stores shows in place of a price, in `locale`."
+  @spec priced_by_stores(String.t()) :: String.t()
+  def priced_by_stores(locale),
+    do: in_locale(locale, fn -> gettext("Priced in the App Store / Google Play") end)
+
   @doc "\"never expires\" in `locale`."
   @spec never_expires(String.t()) :: String.t()
   def never_expires(locale), do: in_locale(locale, fn -> gettext("never expires") end)

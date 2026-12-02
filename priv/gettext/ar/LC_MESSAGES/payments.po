@@ -296,3 +296,8 @@ msgstr "قيد الانتظار"
 #, elixir-autogen, elixir-format
 msgid "refunded"
 msgstr "تم الاسترداد"
+
+#: lib/udin_billing/web/payments_live.ex
+#, elixir-autogen, elixir-format
+msgid "Paid in the App Store / Google Play"
+msgstr "دُفع في App Store أو Google Play"

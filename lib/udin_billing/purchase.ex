@@ -253,8 +253,10 @@ defmodule UdinBilling.Purchase do
       public?: true,
       description: "The provider's id of the transaction that paid this purchase."
 
-    attribute :amount, :decimal, allow_nil?: false, public?: true
-    attribute :currency, :string, allow_nil?: false, public?: true
+    # Empty for purchases of plans sold through the app stores: the store charged its own
+    # price, which the store reports (see `UdinBilling.Plan`'s `sold_through`).
+    attribute :amount, :decimal, public?: true
+    attribute :currency, :string, public?: true
 
     attribute :status, :atom,
       allow_nil?: false,

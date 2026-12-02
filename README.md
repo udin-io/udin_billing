@@ -35,7 +35,7 @@ Features and plans are **data** (dashboard or catalog file). Differences between
 
 ```elixir
 # mix.exs
-{:udin_billing, git: "https://github.com/udin-io/udin_billing.git", tag: "v0.1.1"}
+{:udin_billing, git: "https://github.com/udin-io/udin_billing.git", tag: "v0.2.0"}
 ```
 
 ```bash
@@ -217,6 +217,15 @@ UdinBilling.sync_customer("revenuecat", user.id)   # after a purchase and on "Re
 
 The server always asks RevenueCat for the truth, never trusts the phone. Each plan lists its store product ids (`provider_product_ids: %{"revenuecat" => "pro_monthly"}`).
 
+Plans sold only in the stores set `sold_through: :stores` ("Sold through: App stores" in the dashboard). The stores charge their own price for each country, so these plans have no price or currency, need their store product ids, can't be bought through a direct checkout, and their purchases record no amount (the stores report that money, so the dashboard's revenue leaves them out). The app shows buyers the store's price, read on the phone through the store SDK.
+
+```elixir
+%{code: "pro-monthly", kind: :recurring, sold_through: :stores,
+  validity_unit: :month, validity_count: 1,
+  provider_product_ids: %{"revenuecat" => ["pro_monthly", "pro_monthly:monthly"]},
+  features: %{"credits" => 30}}
+```
+
 ### What the library handles for you
 
 | Case | Result |
@@ -346,7 +355,7 @@ Seeds and fixtures: create plans with `authorize?: false`.
 
 ## 11. Going live checklist
 
-1. Dependency pinned to a tag (`tag: "v0.1.1"`), never a branch.
+1. Dependency pinned to a tag (`tag: "v0.2.0"`), never a branch.
 2. `mix ash.codegen` migration committed. `bin/migrate` also imports the catalog.
 3. Provider secrets set. Webhook URLs set at the provider (https).
 4. Hourly `cancel_stale` job scheduled.

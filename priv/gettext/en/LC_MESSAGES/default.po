@@ -210,3 +210,8 @@ msgstr ""
 msgctxt "one unit of time"
 msgid "year"
 msgstr ""
+
+#: lib/udin_billing/web/text.ex
+#, elixir-autogen, elixir-format
+msgid "Priced in the App Store / Google Play"
+msgstr ""

@@ -1,8 +1,8 @@
 defmodule UdinBilling.Validations.TermsLockedWhenSold do
   @moduledoc """
-  Refuses changing what a plan sells (type, price, currency, periods, features) once it
-  has buyers, and removing or replacing its store product ids (adding one, e.g. the same
-  plan in another store, stays allowed).
+  Refuses changing what a plan sells (type, where it's sold, price, currency, periods,
+  features) once it has buyers, and removing or replacing its store product ids (adding
+  one, e.g. the same plan in another store, stays allowed).
 
   ## Why
   Buyers keep the terms they paid for either way (terms are copied at purchase), but a
@@ -19,7 +19,16 @@ defmodule UdinBilling.Validations.TermsLockedWhenSold do
   """
   use Ash.Resource.Validation
 
-  @terms [:kind, :price, :currency, :validity_unit, :validity_count, :cycle_unit, :cycle_count]
+  @terms [
+    :kind,
+    :sold_through,
+    :price,
+    :currency,
+    :validity_unit,
+    :validity_count,
+    :cycle_unit,
+    :cycle_count
+  ]
 
   @doc "The plan fields that can't change once a plan has buyers (plus its features)."
   @spec terms() :: [atom()]
