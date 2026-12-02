@@ -55,6 +55,12 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
            |> assign(plan: editing(mode), replacing: replacing(mode), locked: locked?(mode))
            |> assign(locales: Config.locales(), preview_locale: Config.default_locale())
            |> assign(page_title: title(mode))
+           # From the plan as opened, not each change: picking a choice mustn't take the
+           # select away while the admin may still want the other one.
+           |> assign(
+             :sold_through_options,
+             PlanForm.sold_through_options(form_params["sold_through"])
+           )
            |> put_params(form_params)}
 
         {:error, _reason} ->
@@ -309,29 +315,34 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
               </div>
             </.fieldset>
 
-            <%!-- Only apps with a store provider can sell through the stores. Elsewhere (a
-                 Paymob only app, or a copy without the store's keys) an existing store plan
-                 still says so, with the choice locked so saving keeps it and its ids. --%>
+            <%!-- The choice offers only the ways this app sells (PlanForm.ways_to_sell/0):
+                 an app selling only through the stores gets no choice, just the note.
+                 Elsewhere (a Paymob only app, or a copy without the store's keys) an
+                 existing store plan still says so, with the choice locked so saving keeps
+                 it and its ids. --%>
             <.fieldset
               :if={
                 @params["kind"] != "free" and
-                  (@providers != [] or @params["sold_through"] == "stores")
+                  (length(@sold_through_options) > 1 or @params["sold_through"] == "stores")
               }
               title={dgettext("plan_form", "Sold through")}
               hint={
-                dgettext(
-                  "plan_form",
-                  "Who charges buyers. Choose app stores for a plan sold in the App Store or Google Play: they set its price for each country, so it has no price here."
-                )
+                if length(@sold_through_options) > 1,
+                  do:
+                    dgettext(
+                      "plan_form",
+                      "Who charges buyers. Choose app stores for a plan sold in the App Store or Google Play: they set its price for each country, so it has no price here."
+                    )
               }
             >
               <.input
+                :if={length(@sold_through_options) > 1}
                 id="plan-sold-through"
                 name="plan[sold_through]"
                 type="select"
                 disabled={@locked or @providers == []}
                 label={dgettext("plan_form", "Sold through")}
-                options={PlanForm.sold_through_options()}
+                options={@sold_through_options}
                 value={@params["sold_through"]}
                 hint={
                   dgettext(

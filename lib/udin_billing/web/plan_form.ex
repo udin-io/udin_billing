@@ -28,13 +28,50 @@ defmodule UdinBilling.Web.PlanForm do
   @type params :: %{String.t() => term()}
   @type errors :: %{String.t() => String.t()}
 
-  @doc "Where a plan is sold, for the select, as `{label, value}`."
-  @spec sold_through_options() :: [{String.t(), String.t()}]
-  def sold_through_options,
-    do: [
-      {dgettext("plan_form", "Direct payment"), "direct"},
-      {dgettext("plan_form", "App stores"), "stores"}
-    ]
+  @doc """
+  Where a plan can be sold, for the select, as `{label, value}`: the ways this app sells
+  (`ways_to_sell/0`) plus `current`, the plan's own value, so a plan from before a provider
+  change still shows where it's sold.
+  """
+  @spec sold_through_options(String.t() | nil) :: [{String.t(), String.t()}]
+  def sold_through_options(current) do
+    offered = [current | ways_to_sell()]
+
+    Enum.filter(
+      [
+        {dgettext("plan_form", "Direct payment"), "direct"},
+        {dgettext("plan_form", "App stores"), "stores"}
+      ],
+      fn {_label, value} -> value in offered end
+    )
+  end
+
+  @doc """
+  How this app can sell plans, from its configured providers: `"direct"` when one runs a
+  checkout for the purchase (`create_checkout/3`, e.g. Paymob), `"stores"` when one is a
+  store (see `providers/0`, e.g. RevenueCat). An app with no provider at all gets
+  `["direct"]`, as before plans could be sold through the stores.
+
+  ## Why
+  An app that sells only through the App Store and Google Play has no way to take a
+  direct payment, so offering one would only make plans nobody can buy. Its new plans
+  start as store plans and the choice isn't shown.
+  """
+  @spec ways_to_sell() :: [String.t()]
+  def ways_to_sell do
+    direct? =
+      :udin_billing
+      |> Application.get_env(:providers, %{})
+      |> Enum.any?(fn {_name, {module, _opts}} ->
+        UdinBilling.Provider.implements?(module, :create_checkout, 3)
+      end)
+
+    case {direct?, providers() != []} do
+      {true, true} -> ["direct", "stores"]
+      {false, true} -> ["stores"]
+      {_direct?, false} -> ["direct"]
+    end
+  end
 
   @doc "Unit choices for selects, as `{label, value}`."
   @spec unit_options() :: [{String.t(), String.t()}]
@@ -111,7 +148,7 @@ defmodule UdinBilling.Web.PlanForm do
       "name" => Fields.blank_translations(),
       "description" => Fields.blank_translations(),
       "kind" => default_kind(),
-      "sold_through" => "direct",
+      "sold_through" => hd(ways_to_sell()),
       "price" => "",
       "original_price" => "",
       "currency" => Config.default_currency(),
