@@ -246,6 +246,84 @@ defmodule UdinBilling.Web.PlanFormLiveTest do
       assert saved.provider_product_ids == %{"revenuecat" => ["extra_import_1"]}
     end
 
+    test "is the choice, next to direct payment, where both are configured", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/billing/plans/new")
+
+      view |> form("#plan-form", plan: %{kind: "one_time"}) |> render_change()
+
+      assert has_element?(view, ~s(#plan-sold-through option[value="direct"][selected]))
+      assert has_element?(view, ~s(#plan-sold-through option[value="stores"]))
+    end
+
+    test "is the only way to sell where no provider takes direct payments", %{conn: conn} do
+      stores_only = Application.get_env(:udin_billing, :providers) |> Map.take(["revenuecat"])
+
+      with_env(:providers, stores_only, fn ->
+        {:ok, view, _html} = live(conn, "/admin/billing/plans/new")
+
+        view |> form("#plan-form", plan: %{kind: "recurring"}) |> render_change()
+
+        refute has_element?(view, "#plan-sold-through")
+        refute has_element?(view, "#plan-price")
+        assert has_element?(view, "#plan-store-priced")
+
+        view
+        |> form("#plan-form",
+          plan: %{
+            code: "pro-store-only",
+            name: %{en: "Pro", ar: "برو"},
+            product_ids: %{revenuecat: "pro_monthly"},
+            features: %{reel_imports: %{mode: "unlimited"}}
+          }
+        )
+        |> render_submit()
+      end)
+
+      plan = plan_by_code("pro-store-only")
+      assert plan.sold_through == :stores
+      assert is_nil(plan.price) and is_nil(plan.currency)
+    end
+
+    test "the free plan there stays direct, with no store note", %{conn: conn} do
+      stores_only = Application.get_env(:udin_billing, :providers) |> Map.take(["revenuecat"])
+
+      with_env(:providers, stores_only, fn ->
+        {:ok, view, _html} = live(conn, "/admin/billing/plans/new")
+
+        view |> form("#plan-form", plan: %{kind: "free"}) |> render_change()
+
+        refute has_element?(view, "#plan-sold-through")
+        refute has_element?(view, "#plan-store-priced")
+      end)
+    end
+
+    test "a direct plan from before can still move to the stores there", %{conn: conn} do
+      plan = plan_fixture(%{code: "old-direct", price: Decimal.new("99")})
+      stores_only = Application.get_env(:udin_billing, :providers) |> Map.take(["revenuecat"])
+
+      with_env(:providers, stores_only, fn ->
+        {:ok, view, _html} = live(conn, "/admin/billing/plans/#{plan.id}/edit")
+
+        assert has_element?(view, ~s(#plan-sold-through option[value="direct"][selected]))
+        refute has_element?(view, "#plan-sold-through[disabled]")
+
+        view |> form("#plan-form", plan: %{sold_through: "stores"}) |> render_change()
+
+        # The choice stays while editing, so the admin can still go back.
+        assert has_element?(view, ~s(#plan-sold-through option[value="stores"][selected]))
+        assert has_element?(view, ~s(#plan-sold-through option[value="direct"]))
+
+        view
+        |> form("#plan-form",
+          plan: %{sold_through: "stores", product_ids: %{revenuecat: "pro_monthly"}}
+        )
+        |> render_submit()
+      end)
+
+      saved = plan_by_code("old-direct")
+      assert saved.sold_through == :stores and is_nil(saved.price)
+    end
+
     test "is explained in Arabic", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/admin/billing/plans/new?lang=ar")
 
