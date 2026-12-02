@@ -309,8 +309,44 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
               </div>
             </.fieldset>
 
+            <%!-- Only apps with a store provider can sell through the stores. Elsewhere (a
+                 Paymob only app, or a copy without the store's keys) an existing store plan
+                 still says so, with the choice locked so saving keeps it and its ids. --%>
             <.fieldset
-              :if={@params["kind"] != "free"}
+              :if={
+                @params["kind"] != "free" and
+                  (@providers != [] or @params["sold_through"] == "stores")
+              }
+              title={dgettext("plan_form", "Sold through")}
+              hint={
+                dgettext(
+                  "plan_form",
+                  "Who charges buyers. Choose app stores for a plan sold in the App Store or Google Play: they set its price for each country, so it has no price here."
+                )
+              }
+            >
+              <.input
+                id="plan-sold-through"
+                name="plan[sold_through]"
+                type="select"
+                disabled={@locked or @providers == []}
+                label={dgettext("plan_form", "Sold through")}
+                options={PlanForm.sold_through_options()}
+                value={@params["sold_through"]}
+                hint={
+                  dgettext(
+                    "plan_form",
+                    "It can't change once the plan has buyers."
+                  )
+                }
+              />
+              <p :if={@params["sold_through"] == "stores"} class="ub-note" id="plan-store-priced">
+                {UdinBilling.Web.Text.priced_by_stores(@ub_lang)}
+              </p>
+            </.fieldset>
+
+            <.fieldset
+              :if={@params["kind"] != "free" and @params["sold_through"] != "stores"}
               title={dgettext("plan_form", "Price")}
               hint={
                 dgettext(
@@ -520,6 +556,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
                 name={"plan[product_ids][#{provider}]"}
                 label={provider}
                 value={@params["product_ids"][provider]}
+                error={@shown["product_ids"]}
                 autocomplete="off"
                 dir="ltr"
                 hint={
@@ -919,7 +956,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     defp unplaced(errors) do
       errors
       |> Enum.reject(fn {key, _message} ->
-        key in ~w(code kind price original_price currency validity cycle) or
+        key in ~w(code kind price original_price currency validity cycle product_ids) or
           String.starts_with?(key, ["name.", "description.", "features."])
       end)
       |> Enum.map(fn {key, message} ->

@@ -59,6 +59,33 @@ defmodule UdinBilling.Web.PaymentsLiveTest do
     assert has_element?(view, "#payment-#{second.id}", "tx-2")
   end
 
+  test "a purchase made in the app stores is listed with where it was paid", %{
+    conn: conn,
+    user: user
+  } do
+    store_plan =
+      plan_fixture(%{
+        name: %{"en" => "Extra import", "ar" => "استيراد إضافي"},
+        sold_through: :stores,
+        provider_product_ids: %{"revenuecat" => ["extra_import_1"]}
+      })
+
+    {:ok, store_purchase} = Purchases.record_paid(user.id, store_plan.id, "revenuecat", "GPA.9")
+
+    {:ok, view, _html} = live(conn, "/admin/billing/payments")
+    view |> element("a", "All payments") |> render_click()
+
+    assert has_element?(
+             view,
+             "#payment-#{store_purchase.id}",
+             "Paid in the App Store / Google Play"
+           )
+
+    {:ok, view, _html} = live(conn, "/admin/billing/payments?lang=ar")
+    view |> element("a", "كل المدفوعات") |> render_click()
+    assert has_element?(view, "#payment-#{store_purchase.id}", "دُفع في App Store أو Google Play")
+  end
+
   test "a refunded second payment leaves the list to refund", %{conn: conn, purchase: purchase} do
     pay(purchase, "tx-1")
     pay(purchase, "tx-2")

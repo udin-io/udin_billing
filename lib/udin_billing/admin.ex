@@ -143,6 +143,7 @@ defmodule UdinBilling.Admin do
       period: Plan.period_label(plan),
       validity: period(plan.validity_unit, plan.validity_count),
       cycle: period(plan.cycle_unit, plan.cycle_count),
+      sold_through: plan.sold_through,
       price: plan.price,
       currency: plan.currency,
       features: Map.new(catalog, &{&1.key, Map.get(plan.features, &1.key, default_value(&1))}),
@@ -330,7 +331,8 @@ defmodule UdinBilling.Admin do
   Money from one-time purchases received in `[from, to)`, per currency, at the amounts
   actually paid: `gross`, `refunded`, `awaiting_refund` (paid after a checkout was
   cancelled), `net` (gross − refunded − awaiting refund), and counts. Gifts count with
-  amount 0. Store subscription revenue is reported by the stores. Rows are streamed in
+  amount 0. Store subscriptions and purchases of plans sold through the app stores are
+  reported by the stores. Rows are streamed in
   batches, so long ranges stay light on memory.
   """
   @spec revenue(actor(), DateTime.t(), DateTime.t()) :: result([map()])
@@ -420,8 +422,11 @@ defmodule UdinBilling.Admin do
     with :ok <- authorize(actor) do
       {:ok,
        Purchase
+       # No currency: a purchase of a plan sold through the app stores, whose money the
+       # stores report.
        |> Ash.Query.filter(
-         status in [:paid, :refunded, :refund_required] and paid_at >= ^from and paid_at < ^to
+         status in [:paid, :refunded, :refund_required] and paid_at >= ^from and paid_at < ^to and
+           not is_nil(currency)
        )
        |> Ash.Query.load(load)
        |> Ash.stream!(actor: actor, batch_size: 500)}

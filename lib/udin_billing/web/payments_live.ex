@@ -332,6 +332,13 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     end
 
     # What was actually paid: kept in metadata when it differs from the price.
+    # A plan sold through the app stores: the store took its own price, reported by the store.
+    defp amount_paid(%{amount: nil}),
+      do: dgettext("payments", "Paid in the App Store / Google Play")
+
+    # An admin's gift of a store plan: amount 0, no currency.
+    defp amount_paid(%{amount: amount, currency: nil}), do: Decimal.to_string(amount, :normal)
+
     defp amount_paid(%{metadata: %{"paid_amount" => amount, "paid_currency" => currency}}),
       do: "#{amount} #{currency}"
 

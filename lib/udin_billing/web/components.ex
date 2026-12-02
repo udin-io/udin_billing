@@ -355,9 +355,15 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     def language("fr"), do: "Français (French)"
     def language(locale), do: String.upcase(locale)
 
-    @doc "A plan's price as buyers see it, in `locale` (\"Free\" for the free plan)."
+    @doc """
+    A plan's price as buyers see it, in `locale`: "Free" for the free plan, and where it's
+    priced for a plan sold through the app stores.
+    """
     @spec buyer_price(map(), String.t()) :: String.t()
     def buyer_price(%{kind: :free}, locale), do: UdinBilling.Web.Text.free(locale)
+
+    def buyer_price(%{sold_through: :stores}, locale),
+      do: UdinBilling.Web.Text.priced_by_stores(locale)
 
     def buyer_price(%{price: %Decimal{} = price, currency: currency}, _locale)
         when is_binary(currency),

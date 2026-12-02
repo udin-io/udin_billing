@@ -21,11 +21,20 @@ defmodule UdinBilling.Web.PlanForm do
   alias UdinBilling.Web.Fields
 
   @kinds %{"free" => :free, "one_time" => :one_time, "recurring" => :recurring}
+  @sold_through %{"direct" => :direct, "stores" => :stores}
   @units %{"day" => :day, "week" => :week, "month" => :month, "year" => :year}
   @after_subscription %{"continue" => :continue, "fresh_start" => :fresh_start}
 
   @type params :: %{String.t() => term()}
   @type errors :: %{String.t() => String.t()}
+
+  @doc "Where a plan is sold, for the select, as `{label, value}`."
+  @spec sold_through_options() :: [{String.t(), String.t()}]
+  def sold_through_options,
+    do: [
+      {dgettext("plan_form", "Direct payment"), "direct"},
+      {dgettext("plan_form", "App stores"), "stores"}
+    ]
 
   @doc "Unit choices for selects, as `{label, value}`."
   @spec unit_options() :: [{String.t(), String.t()}]
@@ -102,6 +111,7 @@ defmodule UdinBilling.Web.PlanForm do
       "name" => Fields.blank_translations(),
       "description" => Fields.blank_translations(),
       "kind" => default_kind(),
+      "sold_through" => "direct",
       "price" => "",
       "original_price" => "",
       "currency" => Config.default_currency(),
@@ -127,10 +137,11 @@ defmodule UdinBilling.Web.PlanForm do
       "name" => Fields.translation_params(plan.name),
       "description" => Fields.translation_params(plan.description),
       "kind" => Atom.to_string(plan.kind),
-      "price" => Decimal.to_string(plan.price, :normal),
+      "sold_through" => Atom.to_string(plan.sold_through),
+      "price" => if(plan.price, do: Decimal.to_string(plan.price, :normal), else: ""),
       "original_price" =>
         if(plan.original_price, do: Decimal.to_string(plan.original_price, :normal), else: ""),
-      "currency" => plan.currency,
+      "currency" => plan.currency || Config.default_currency(),
       "validity_mode" => if(plan.validity_unit, do: "period", else: "forever"),
       "validity_count" => to_string(plan.validity_count || 1),
       "validity_unit" => Atom.to_string(plan.validity_unit || :month),
@@ -240,20 +251,15 @@ defmodule UdinBilling.Web.PlanForm do
   @spec parse(params(), [struct()]) :: {map(), errors()}
   def parse(params, catalog) do
     kind = Map.get(@kinds, params["kind"])
+    sold_through = sold_through(kind, params["sold_through"])
 
     {%{}, %{}}
     |> put_required(:code, text(params["code"]), "code", dgettext("plan_form", "required"))
     |> put_translations(:name, params["name"], true)
     |> put_translations(:description, params["description"], false)
     |> put_required(:kind, kind, "kind", dgettext("plan_form", "choose a type"))
-    |> put_required(
-      :price,
-      price(kind, params["price"]),
-      "price",
-      dgettext("plan_form", "a number like 150 or 99.50")
-    )
-    |> put_original_price(kind, params["original_price"])
-    |> put_currency(params["currency"])
+    |> put(:sold_through, sold_through)
+    |> put_prices(sold_through, kind, params)
     |> put_period(:validity, params)
     |> put_period(:cycle, params)
     |> put(:status, if(params["status"] == "inactive", do: :inactive, else: :active))
@@ -262,8 +268,49 @@ defmodule UdinBilling.Web.PlanForm do
     |> put(:metadata, %{"recommended" => Fields.checked?(params["recommended"])})
     |> put(:after_subscription, after_subscription(kind, params["after_subscription"]))
     |> put(:provider_product_ids, product_ids(params["product_ids"]))
+    |> require_store_ids(sold_through)
     |> put_features(params["features"] || %{}, catalog)
   end
+
+  # The free plan is never sold, so it's always direct (and costs 0).
+  defp sold_through(:free, _value), do: :direct
+  defp sold_through(_kind, value), do: Map.get(@sold_through, value, :direct)
+
+  # The stores charge their own price per country: a store plan has none.
+  defp put_prices(acc, :stores, _kind, _params) do
+    acc
+    |> put(:price, nil)
+    |> put(:original_price, nil)
+    |> put(:currency, nil)
+  end
+
+  defp put_prices(acc, :direct, kind, params) do
+    acc
+    |> put_required(
+      :price,
+      price(kind, params["price"]),
+      "price",
+      dgettext("plan_form", "a number like 150 or 99.50")
+    )
+    |> put_original_price(kind, params["original_price"])
+    |> put_currency(params["currency"])
+  end
+
+  # Only when the form has store id fields: without them the plan keeps the ids it has
+  # (see `keep_hidden/2`), and the plan's own validation checks them on save.
+  defp require_store_ids({attrs, errors} = acc, :stores) do
+    if attrs.provider_product_ids == %{} and providers() != [],
+      do:
+        {attrs,
+         Map.put(
+           errors,
+           "product_ids",
+           dgettext("plan_form", "needed for plans sold through the app stores")
+         )},
+      else: acc
+  end
+
+  defp require_store_ids(acc, :direct), do: acc
 
   @doc """
   What the plan includes, in catalog order, with feature names in `locale`: switches that

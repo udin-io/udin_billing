@@ -19,6 +19,7 @@ defmodule UdinBilling.Catalog.Decoder do
   @plan_kinds %{"free" => :free, "one_time" => :one_time, "recurring" => :recurring}
   @units %{"day" => :day, "week" => :week, "month" => :month, "year" => :year}
   @statuses %{"active" => :active, "inactive" => :inactive}
+  @sold_through %{"direct" => :direct, "stores" => :stores}
   @after_subscription %{"continue" => :continue, "fresh_start" => :fresh_start}
 
   @type feature :: %{
@@ -96,9 +97,13 @@ defmodule UdinBilling.Catalog.Decoder do
     |> required(:name, translations(item["name"]), place, "name")
     |> required(:description, translations(item["description"] || %{}), place, "description")
     |> required(:kind, Map.get(@plan_kinds, item["kind"]), place, "kind")
-    |> required(:price, decimal(item["price"]), place, "price")
-    |> required(:currency, string(item["currency"]), place, "currency")
-    |> optional_decimal(:original_price, item["original_price"], place, "original_price")
+    |> required(
+      :sold_through,
+      Map.get(@sold_through, item["sold_through"] || "direct"),
+      place,
+      "sold_through"
+    )
+    |> prices(item, place)
     |> optional_period(:validity, item, place)
     |> optional_period(:cycle, item, place)
     |> required(:status, Map.get(@statuses, item["status"] || "active"), place, "status")
@@ -136,6 +141,18 @@ defmodule UdinBilling.Catalog.Decoder do
         |> required(:"#{name}_unit", Map.get(@units, unit), place, unit_key)
         |> required(:"#{name}_count", positive(count), place, count_key)
     end
+  end
+
+  # Files written before `sold_through` existed have no such key: their plans are direct.
+  # A plan sold through the app stores has no price, whatever the file says.
+  defp prices({%{sold_through: :stores}, _errors} = acc, _item, _place),
+    do: put_value(acc, price: nil, currency: nil, original_price: nil)
+
+  defp prices(acc, item, place) do
+    acc
+    |> required(:price, decimal(item["price"]), place, "price")
+    |> required(:currency, string(item["currency"]), place, "currency")
+    |> optional_decimal(:original_price, item["original_price"], place, "original_price")
   end
 
   defp optional_decimal(acc, key, nil, _place, _field), do: put_value(acc, [{key, nil}])

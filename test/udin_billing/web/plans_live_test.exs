@@ -28,6 +28,25 @@ defmodule UdinBilling.Web.PlansLiveTest do
     assert html =~ "Created #{Calendar.strftime(Date.utc_today(), "%Y-%m-%d")}, updated"
   end
 
+  test "a plan sold through the app stores shows where it's priced, in both languages", %{
+    conn: conn
+  } do
+    plan_fixture(%{
+      name: %{"en" => "Extra import", "ar" => "استيراد إضافي"},
+      sold_through: :stores,
+      provider_product_ids: %{"revenuecat" => ["extra_import_1"]}
+    })
+
+    {:ok, _view, html} = live(conn, "/admin/billing")
+    assert html =~ "Priced in the App Store / Google Play"
+    refute html =~ "Price not set"
+
+    # Plan cards follow the preview language (`locale`), as buyers would see them.
+    {:ok, _view, html} = live(conn, "/admin/billing?lang=ar&locale=ar")
+    assert html =~ "السعر يحدده App Store أو Google Play"
+    refute html =~ "Priced in the App Store"
+  end
+
   test "the language switch shows every name in that language, right to left", %{conn: conn} do
     plan_fixture(%{name: %{"en" => "Weekly bundle", "ar" => "باقة أسبوعية"}})
 

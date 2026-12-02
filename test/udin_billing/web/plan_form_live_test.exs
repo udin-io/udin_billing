@@ -113,6 +113,153 @@ defmodule UdinBilling.Web.PlanFormLiveTest do
     assert plan.after_subscription == :continue
   end
 
+  describe "a plan sold through the app stores" do
+    test "has no price fields and saves without a price", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/billing/plans/new")
+
+      view
+      |> form("#plan-form",
+        plan: %{
+          kind: "one_time",
+          sold_through: "stores",
+          features: %{reel_imports: %{mode: "limited"}}
+        }
+      )
+      |> render_change()
+
+      refute has_element?(view, "#plan-price")
+      refute has_element?(view, "#plan-original-price")
+      assert render(view) =~ "Priced in the App Store / Google Play"
+
+      view
+      |> form("#plan-form",
+        plan: %{
+          code: "extra-import-1",
+          name: %{en: "1 extra import", ar: "استيراد إضافي"},
+          validity_mode: "forever",
+          product_ids: %{revenuecat: "extra_import_1"},
+          features: %{reel_imports: %{mode: "limited", limit: "1"}}
+        }
+      )
+      |> render_submit()
+
+      plan = plan_by_code("extra-import-1")
+      assert plan.sold_through == :stores
+      assert is_nil(plan.price) and is_nil(plan.currency)
+      # One id is stored as a string, several as a list (see `UdinBilling.Plan`).
+      assert plan.provider_product_ids["revenuecat"] == "extra_import_1"
+    end
+
+    test "needs the store product ids, shown on their field", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/billing/plans/new")
+
+      html =
+        view
+        |> form("#plan-form",
+          plan: %{
+            kind: "one_time",
+            sold_through: "stores",
+            code: "no-ids",
+            name: %{en: "No ids", ar: "بدون"},
+            validity_mode: "forever"
+          }
+        )
+        |> render_submit()
+
+      assert has_element?(
+               view,
+               "#plan-product-revenuecat + .ub-error, #plan-product-revenuecat ~ *",
+               "needed for plans sold through the app stores"
+             )
+
+      # Shown on the id field only, not repeated above the form with its internal key.
+      refute html =~ "product_ids:"
+      refute plan_by_code("no-ids")
+    end
+
+    test "editing it shows the store choice and keeps no price", %{conn: conn} do
+      plan =
+        plan_fixture(%{
+          code: "store-pack",
+          sold_through: :stores,
+          provider_product_ids: %{"revenuecat" => ["extra_import_1"]}
+        })
+
+      {:ok, view, _html} = live(conn, "/admin/billing/plans/#{plan.id}/edit")
+
+      assert has_element?(view, ~s(#plan-sold-through option[value="stores"][selected]))
+      refute has_element?(view, "#plan-price")
+
+      view
+      |> form("#plan-form", plan: %{name: %{en: "Store pack", ar: "باقة"}})
+      |> render_submit()
+
+      assert is_nil(plan_by_code("store-pack").price)
+    end
+
+    test "the free plan offers no store choice", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/billing/plans/new")
+
+      view |> form("#plan-form", plan: %{kind: "free"}) |> render_change()
+      refute has_element?(view, "#plan-sold-through")
+    end
+
+    test "isn't offered where no store provider is configured (Paymob only)", %{conn: conn} do
+      paymob = Application.get_env(:udin_billing, :providers) |> Map.take(["paymob"])
+
+      with_env(:providers, paymob, fn ->
+        {:ok, view, _html} = live(conn, "/admin/billing/plans/new")
+
+        view |> form("#plan-form", plan: %{kind: "one_time"}) |> render_change()
+
+        refute has_element?(view, "#plan-sold-through")
+        assert has_element?(view, "#plan-price")
+      end)
+    end
+
+    test "stays a store plan, with its ids, when edited where the stores aren't configured",
+         %{conn: conn} do
+      plan =
+        plan_fixture(%{
+          code: "store-elsewhere",
+          sold_through: :stores,
+          provider_product_ids: %{"revenuecat" => ["extra_import_1"]}
+        })
+
+      paymob = Application.get_env(:udin_billing, :providers) |> Map.take(["paymob"])
+
+      with_env(:providers, paymob, fn ->
+        {:ok, view, _html} = live(conn, "/admin/billing/plans/#{plan.id}/edit")
+
+        assert has_element?(view, "#plan-sold-through[disabled]")
+        assert has_element?(view, "#plan-store-priced")
+        refute has_element?(view, "#plan-price")
+
+        view
+        |> form("#plan-form", plan: %{name: %{en: "Renamed", ar: "باقة"}})
+        |> render_submit()
+      end)
+
+      saved = plan_by_code("store-elsewhere")
+      assert saved.name["en"] == "Renamed"
+      assert saved.sold_through == :stores and is_nil(saved.price)
+      assert saved.provider_product_ids == %{"revenuecat" => ["extra_import_1"]}
+    end
+
+    test "is explained in Arabic", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/billing/plans/new?lang=ar")
+
+      html =
+        view
+        |> form("#plan-form", plan: %{kind: "one_time", sold_through: "stores"})
+        |> render_change()
+
+      assert html =~ "طريقة البيع"
+      assert html =~ "متاجر التطبيقات"
+      assert has_element?(view, "#plan-store-priced", "السعر يحدده App Store أو Google Play")
+    end
+  end
+
   test "the free plan explains and saves what users get after a subscription", %{conn: conn} do
     {:ok, view, _html} = live(conn, "/admin/billing/plans/new")
     refute has_element?(view, "#plan-after-subscription-fresh_start")

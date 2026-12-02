@@ -99,9 +99,9 @@ defmodule UdinBilling.Web.Examples do
     examples
     |> Map.merge(%{
       plan_name: Translations.get(plan.name, lang) || plan.code,
-      plan_code: plan.code,
-      price: price(plan.price)
+      plan_code: plan.code
     })
+    |> put_price(plan.price)
     |> put_amount(plan, feature)
   end
 
@@ -113,6 +113,10 @@ defmodule UdinBilling.Web.Examples do
   end
 
   defp put_amount(examples, _plan, nil), do: examples
+
+  # A plan sold through the app stores has no price: the default example stays.
+  defp put_price(examples, nil), do: examples
+  defp put_price(examples, price), do: Map.put(examples, :price, price(price))
 
   defp price(price) do
     if Decimal.integer?(price),
