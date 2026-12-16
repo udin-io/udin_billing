@@ -35,7 +35,7 @@ Features and plans are **data** (dashboard or catalog file). Differences between
 
 ```elixir
 # mix.exs
-{:udin_billing, git: "https://github.com/udin-io/udin_billing.git", tag: "v0.2.1"}
+{:udin_billing, git: "https://github.com/udin-io/udin_billing.git", tag: "v0.3.0"}
 ```
 
 ```bash
@@ -357,7 +357,7 @@ Seeds and fixtures: create plans with `authorize?: false`.
 
 ## 11. Going live checklist
 
-1. Dependency pinned to a tag (`tag: "v0.2.1"`), never a branch.
+1. Dependency pinned to a tag (`tag: "v0.3.0"`), never a branch.
 2. `mix ash.codegen` migration committed. `bin/migrate` also imports the catalog.
 3. Provider secrets set. Webhook URLs set at the provider (https).
 4. Hourly `cancel_stale` job scheduled.
