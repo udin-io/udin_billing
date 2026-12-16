@@ -168,9 +168,4 @@ defmodule UdinBilling.Grant do
   identities do
     identity :unique_source, [:user_id, :source_key, :feature_key]
   end
-
-  @doc "True when the lot has no limit."
-  @spec unlimited?(struct()) :: boolean()
-  def unlimited?(%{remaining: nil}), do: true
-  def unlimited?(%{}), do: false
 end

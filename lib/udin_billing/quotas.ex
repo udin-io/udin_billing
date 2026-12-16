@@ -31,7 +31,17 @@ defmodule UdinBilling.Quotas do
   """
   require Ash.Query
 
-  alias UdinBilling.{Account, Config, Feature, FeatureValue, Grant, Sources, Transaction, Usage}
+  alias UdinBilling.{
+    Account,
+    Allocation,
+    Config,
+    Feature,
+    FeatureValue,
+    Grant,
+    Sources,
+    Transaction,
+    Usage
+  }
 
   @type balance :: %{
           feature: String.t(),
@@ -163,20 +173,12 @@ defmodule UdinBilling.Quotas do
     end
   end
 
+  # `UdinBilling.Allocation.split/2` decides how many units each lot gives; lots that give
+  # none get no usage row.
   defp allocate(lots, amount) do
-    case Enum.find(lots, &Grant.unlimited?/1) do
-      %Grant{} = unlimited -> {:ok, [{unlimited, amount}]}
-      nil -> take_from(lots, amount, [])
+    with {:ok, units} <- lots |> Enum.map(& &1.remaining) |> Allocation.split(amount) do
+      {:ok, for({lot, taken} <- Enum.zip(lots, units), taken > 0, do: {lot, taken})}
     end
-  end
-
-  defp take_from(_lots, 0, taken), do: {:ok, Enum.reverse(taken)}
-  defp take_from([], _needed, _taken), do: {:error, :insufficient_quota}
-  defp take_from([%Grant{remaining: 0} | rest], needed, taken), do: take_from(rest, needed, taken)
-
-  defp take_from([%Grant{remaining: remaining} = lot | rest], needed, taken) do
-    units = min(remaining, needed)
-    take_from(rest, needed - units, [{lot, units} | taken])
   end
 
   defp record({:error, reason}, _user_id, _call, _status), do: {:rejected, reason}
