@@ -1,7 +1,7 @@
 defmodule UdinBilling.Validations.TermsLockedWhenSold do
   @moduledoc """
   Refuses changing what a plan sells (type, where it's sold, price, currency, periods,
-  features) once it has buyers, and removing or replacing its store product ids (adding
+  scopes, features) once it has buyers, and removing or replacing its store product ids (adding
   one, e.g. the same plan in another store, stays allowed).
 
   ## Why
@@ -27,7 +27,8 @@ defmodule UdinBilling.Validations.TermsLockedWhenSold do
     :validity_unit,
     :validity_count,
     :cycle_unit,
-    :cycle_count
+    :cycle_count,
+    :scopes
   ]
 
   @doc "The plan fields that can't change once a plan has buyers (plus its features)."

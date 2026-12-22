@@ -23,6 +23,12 @@ defmodule UdinBilling.Plan do
     * `provider_product_ids` - the id(s) each provider knows the plan by, a string or a
       list, e.g. `%{"revenuecat" => ["basic_monthly", "basic_monthly:monthly"]}` (App
       Store id and Google Play `product:base_plan` id).
+    * `scopes` - where the plan's units can be spent, as ids the app chooses (Family-Corp:
+      the ids of one route and its return route). Empty = anywhere. A spend names its
+      scope (`UdinBilling.Quotas.consume/3` with `scope:`) and only uses units valid for it.
+      Copied onto each purchase like the other terms.
+    * `listed` - shown in the plans for sale (`UdinBilling.plans_for_sale/0`). An unlisted
+      plan can still be bought by id, e.g. a single item the app sells from its own screen.
     * `metadata` - display data the billing logic never reads (e.g. `"recommended" => true`).
 
   ## Editing and deactivating
@@ -73,7 +79,9 @@ defmodule UdinBilling.Plan do
     :sort_order,
     :metadata,
     :after_subscription,
-    :original_price
+    :original_price,
+    :scopes,
+    :listed
   ]
 
   postgres do
@@ -120,8 +128,8 @@ defmodule UdinBilling.Plan do
     end
 
     read :purchasable do
-      description "Active paid plans for sale, in display order."
-      filter expr(status == :active and kind != :free)
+      description "Active, listed paid plans for sale, in display order."
+      filter expr(status == :active and kind != :free and listed == true)
       prepare build(sort: [sort_order: :asc, price: :asc])
     end
 
@@ -196,6 +204,8 @@ defmodule UdinBilling.Plan do
     validate UdinBilling.Validations.StorePlanNeedsProductIds
 
     validate UdinBilling.Validations.OriginalPriceAbovePrice
+
+    validate UdinBilling.Validations.ScopeRequired
 
     validate attribute_equals(:kind, :free),
       where: [attribute_equals(:is_default, true)],
@@ -273,6 +283,18 @@ defmodule UdinBilling.Plan do
       A subscription ends once its store grace period is over too, and a refunded one
       never counts.
       """
+
+    attribute :scopes, {:array, :string},
+      allow_nil?: false,
+      default: [],
+      public?: true,
+      description: "Where its units can be spent, ids chosen by the app (empty = anywhere)"
+
+    attribute :listed, :boolean,
+      allow_nil?: false,
+      default: true,
+      public?: true,
+      description: "Shown in the plans for sale; an unlisted plan is still bought by id"
 
     attribute :sort_order, :integer, allow_nil?: false, default: 0, public?: true
     attribute :metadata, :map, allow_nil?: false, default: %{}, public?: true

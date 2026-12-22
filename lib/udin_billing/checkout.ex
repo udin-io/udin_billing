@@ -20,14 +20,16 @@ defmodule UdinBilling.Checkout do
   Starts a checkout of `plan_id` for `user_id` through `provider`. `checkout` carries what
   the provider needs from the app (e.g. `%{customer: %{first_name: ..., email: ...}}`).
   `locale` (e.g. `"ar"`) picks the language of the plan name shown on the payment page;
-  default: the default locale.
+  default: the default locale. `metadata` (string keys) is kept on the purchase for the
+  app, e.g. `%{"ride_id" => id}` to know what the payment was for when it's confirmed.
   """
   @spec start(Ecto.UUID.t(), Ecto.UUID.t(), String.t() | atom(), map()) ::
           {:ok, %{purchase: struct(), redirect_url: String.t()}} | {:error, term()}
   def start(user_id, plan_id, provider, checkout \\ %{}) do
     with {:ok, {module, opts}} <- Config.provider(provider),
          :ok <- supports_checkout(module),
-         {:ok, purchase} <- Purchases.start(user_id, plan_id, provider) do
+         {:ok, purchase} <-
+           Purchases.start(user_id, plan_id, provider, Map.get(checkout, :metadata, %{})) do
       purchase
       |> module.create_checkout(with_item_name(checkout, plan_id), opts)
       |> finish(purchase)

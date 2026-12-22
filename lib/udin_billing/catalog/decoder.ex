@@ -110,6 +110,9 @@ defmodule UdinBilling.Catalog.Decoder do
     |> required(:is_default, boolean(item["is_default"] || false), place, "is_default")
     |> required(:sort_order, integer(item["sort_order"] || 0), place, "sort_order")
     |> required(:metadata, map(item["metadata"] || %{}), place, "metadata")
+    # Files written before these fields existed: no scopes, listed.
+    |> required(:scopes, strings(Map.get(item, "scopes", [])), place, "scopes")
+    |> required(:listed, boolean(Map.get(item, "listed", true)), place, "listed")
     |> required(
       :after_subscription,
       Map.get(@after_subscription, item["after_subscription"] || "continue"),
@@ -244,6 +247,12 @@ defmodule UdinBilling.Catalog.Decoder do
 
   defp boolean(value) when is_boolean(value), do: value
   defp boolean(_value), do: nil
+
+  defp strings(values) when is_list(values) do
+    if Enum.all?(values, &(is_binary(&1) and &1 != "")), do: values, else: nil
+  end
+
+  defp strings(_values), do: nil
 
   defp map(value) when is_map(value), do: value
   defp map(_value), do: nil

@@ -54,6 +54,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
            |> assign(catalog: catalog, mode: mode, submitted?: false, errors: %{})
            |> assign(plan: editing(mode), replacing: replacing(mode), locked: locked?(mode))
            |> assign(locales: Config.locales(), preview_locale: Config.default_locale())
+           |> assign(
+             scope_options: Config.scope_options(),
+             scope_required: Config.scope_required?()
+           )
            |> assign(page_title: title(mode))
            # From the plan as opened, not each change: picking a choice mustn't take the
            # select away while the admin may still want the other one.
@@ -439,6 +443,30 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
                     )
                   )
                 }
+              />
+            </.fieldset>
+
+            <%!-- Only when the app has places to offer (its `:scope_options` hook). --%>
+            <.fieldset
+              :if={@scope_options != [] and @params["kind"] != "free"}
+              title={dgettext("plan_form", "Where it can be used")}
+              hint={
+                dgettext(
+                  "plan_form",
+                  "Buyers can use what this plan includes only there. It can't change once the plan has buyers."
+                )
+              }
+            >
+              <.input
+                id="plan-scopes"
+                name="plan[scopes]"
+                type="select"
+                disabled={@locked}
+                label={dgettext("plan_form", "Place")}
+                options={scope_choices(@scope_options, @scope_required, @params["scopes"])}
+                value={@params["scopes"]}
+                error={@shown["scopes"]}
+                hint={scope_hint(@scope_options, @params["scopes"])}
               />
             </.fieldset>
 
@@ -961,13 +989,37 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     defp localize_message("fill every language or leave all empty"),
       do: dgettext("plan_form", "fill every language or leave all empty")
 
+    defp localize_message("choose where it can be used"),
+      do: dgettext("plan_form", "choose where it can be used")
+
     defp localize_message(message), do: message
+
+    # The app's places, "Anywhere" first unless every plan needs a place, and the plan's
+    # own place when the app no longer offers it, so opening the plan never changes it.
+    defp scope_choices(options, required?, current) do
+      anywhere = if required?, do: [], else: [{dgettext("plan_form", "Anywhere"), ""}]
+      offered = Enum.map(options, &{&1.label, PlanForm.scopes_value(&1.scopes)})
+
+      kept =
+        if current in [nil, ""] or Enum.any?(offered, &(elem(&1, 1) == current)),
+          do: [],
+          else: [{dgettext("plan_form", "%{place} (no longer offered)", place: current), current}]
+
+      empty = if required? and current in [nil, ""], do: [{"", ""}], else: []
+      empty ++ anywhere ++ offered ++ kept
+    end
+
+    defp scope_hint(options, current) do
+      Enum.find_value(options, fn option ->
+        if PlanForm.scopes_value(option.scopes) == current, do: Map.get(option, :hint)
+      end)
+    end
 
     # Errors with no input of their own (e.g. a database rule), shown above the form.
     defp unplaced(errors) do
       errors
       |> Enum.reject(fn {key, _message} ->
-        key in ~w(code kind price original_price currency validity cycle product_ids) or
+        key in ~w(code kind price original_price currency validity cycle product_ids scopes) or
           String.starts_with?(key, ["name.", "description.", "features."])
       end)
       |> Enum.map(fn {key, message} ->

@@ -45,6 +45,18 @@ defmodule UdinBilling.CatalogTest do
       assert plan_by_code("free").after_subscription == :fresh_start
     end
 
+    test "keeps a plan's scopes and whether it's listed" do
+      plan_fixture(%{code: "route-pack", scopes: ["route-a", "route-a-return"]})
+      plan_fixture(%{code: "single-ride", listed: false})
+
+      import!(export_and_reset())
+
+      assert plan_by_code("route-pack").scopes == ["route-a", "route-a-return"]
+      assert plan_by_code("route-pack").listed
+      refute plan_by_code("single-ride").listed
+      assert plan_by_code("single-ride").scopes == []
+    end
+
     test "the file is stable: the same setup always exports the same text" do
       plan_fixture(%{code: "weekly"})
       plan_fixture(%{code: "monthly", sort_order: 2})

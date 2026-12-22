@@ -14,6 +14,12 @@ defmodule UdinBilling.Quotas do
   Every call takes a `reference` (extraction id, booking id). Repeating a call with the
   same reference never takes units twice.
 
+  ## Scopes
+  A plan can limit where its units are spent (`UdinBilling.Plan` `scopes`, e.g. one route
+  and its return). Every call takes an optional `scope`: a spend uses units without scopes
+  plus those whose scopes include it, and a spend that names no scope uses only units
+  without scopes. `balance/3` counts the same way, so it answers "can this spend succeed?".
+
   ## How a spend works
   In one transaction:
     1. Create the user's billing account if new (anchors the free plan's cycles).
@@ -52,9 +58,21 @@ defmodule UdinBilling.Quotas do
 
   @type result :: {:ok, [struct()]} | {:error, :insufficient_quota | :unknown_counter | term()}
 
+  @typedoc "One source's units of a counter, see `by_source/3`."
+  @type source_units :: %{
+          source_key: String.t(),
+          plan_id: Ecto.UUID.t(),
+          purchase_id: Ecto.UUID.t() | nil,
+          subscription_id: Ecto.UUID.t() | nil,
+          scopes: [String.t()],
+          remaining: non_neg_integer() | :unlimited,
+          amount: non_neg_integer() | :unlimited,
+          expires_at: DateTime.t() | nil
+        }
+
   @doc """
   Holds `amount` units (default 1) of counter `key` for `user_id` under `opts[:reference]`.
-  Options: `:reference` (required), `:amount`, `:now`.
+  Options: `:reference` (required), `:amount`, `:scope` (see "Scopes"), `:now`.
   """
   @spec reserve(Ecto.UUID.t(), String.t(), keyword()) :: result()
   def reserve(user_id, key, opts), do: spend(user_id, key, opts, :held)
@@ -97,7 +115,10 @@ defmodule UdinBilling.Quotas do
     end
   end
 
-  @doc "The balance of counter `key` for `user_id`. Reads only. Option: `:now`."
+  @doc """
+  The balance of counter `key` for `user_id`: the units a spend with the same `:scope`
+  could take (see "Scopes"). Reads only. Options: `:scope`, `:now`.
+  """
   @spec balance(Ecto.UUID.t(), String.t(), keyword()) ::
           {:ok, balance()} | {:error, :unknown_counter}
   def balance(user_id, key, opts \\ []) do
@@ -105,25 +126,68 @@ defmodule UdinBilling.Quotas do
 
     with :ok <- check_counter(key) do
       sources = Sources.list(user_id, now)
-      {:ok, Map.fetch!(balances(user_id, sources, now, [key]), key)}
+      scope = opts |> Keyword.get(:scope) |> scope_filter()
+      {:ok, Map.fetch!(balances(user_id, sources, now, [key], scope), key)}
     end
+  end
+
+  @doc """
+  Each source's units of counter `key` left for `user_id`, soonest-expiring first: one
+  entry per bundle or plan that still has units. With `:scope`, only sources valid for it.
+  Reads only. Options: `:scope`, `:now`.
+
+  For screens that list bundles one by one ("4 of 5 rides left, expires 18 Dec").
+  """
+  @spec by_source(Ecto.UUID.t(), String.t(), keyword()) :: [source_units()]
+  def by_source(user_id, key, opts \\ []) do
+    now = Keyword.get(opts, :now, DateTime.utc_now())
+    scope = opts |> Keyword.get(:scope, :any) |> scope_filter()
+    sources = Sources.list(user_id, now)
+    lapsed = lapsed_by_lot(user_id, now)
+    lot_keys = existing_lot_keys(user_id, sources, now, [key])
+
+    existing =
+      for lot <- user_id |> spendable(key, now, false, scope) |> owned_by(sources) do
+        lot
+        |> Map.take([:source_key, :plan_id, :purchase_id, :subscription_id, :scopes])
+        |> Map.merge(%{
+          remaining: units(lot.remaining && lot.remaining + Map.get(lapsed, lot.id, 0)),
+          amount: units(lot.amount),
+          expires_at: lot.expires_at
+        })
+      end
+
+    pending =
+      for lot <- wanted_lots(sources, key, now),
+          usable?(lot.scopes, scope),
+          not MapSet.member?(lot_keys, {lot.source_key, key}) do
+        lot
+        |> Map.take([:source_key, :plan_id, :purchase_id, :subscription_id, :scopes])
+        |> Map.merge(%{
+          remaining: units(lot.remaining),
+          amount: units(lot.amount),
+          expires_at: lot.expires_at
+        })
+      end
+
+    (existing ++ pending)
+    |> Enum.reject(&(&1.remaining == 0))
+    |> Enum.sort_by(& &1.expires_at, &soonest_first/2)
   end
 
   @doc """
   Balances of `keys` for `user_id` from already-loaded `sources`, in two queries (lots and
   lapsed holds). Only lots of the given sources count. Used by `UdinBilling.Access` to read
-  every counter at once.
+  every counter at once: every unit the user owns, scoped ones included. `balance/3` with
+  a `:scope` gives what one scope can spend.
   """
   @spec balances(Ecto.UUID.t(), [Sources.Source.t()], DateTime.t(), [String.t()]) :: %{
           String.t() => balance()
         }
-  def balances(user_id, sources, now, keys) do
-    owners = MapSet.new(sources, & &1.key)
+  def balances(user_id, sources, now, keys), do: balances(user_id, sources, now, keys, :any)
 
-    lots =
-      user_id
-      |> spendable(nil, now, false)
-      |> Enum.filter(&MapSet.member?(owners, owner(&1.source_key)))
+  defp balances(user_id, sources, now, keys, scope) do
+    lots = user_id |> spendable(nil, now, false, scope) |> owned_by(sources)
 
     lapsed = lapsed_by_lot(user_id, now)
     # Every lot that exists for these sources' current cycles, revoked ones included, so a
@@ -140,7 +204,7 @@ defmodule UdinBilling.Quotas do
           }
         end
 
-      {key, summarize(key, existing ++ pending(sources, key, lot_keys, now))}
+      {key, summarize(key, existing ++ pending(sources, key, lot_keys, now, scope))}
     end)
   end
 
@@ -163,7 +227,7 @@ defmodule UdinBilling.Quotas do
          :ok <- reclaim_lapsed(user_id, call.key, call.now),
          {:ok, []} <- live(user_id, call) do
       user_id
-      |> spendable(call.key, call.now, true)
+      |> spendable(call.key, call.now, true, call.scope)
       |> owned_by(sources)
       |> allocate(call.amount)
       |> record(user_id, call, status)
@@ -412,6 +476,7 @@ defmodule UdinBilling.Quotas do
         subscription_id: source.subscription_id,
         feature_key: key,
         source_key: Sources.lot_key(source, window.index),
+        scopes: source.scopes,
         amount: units,
         remaining: units,
         starts_at: window.starts_at,
@@ -431,9 +496,9 @@ defmodule UdinBilling.Quotas do
     |> MapSet.new(&{&1.source_key, &1.feature_key})
   end
 
-  defp spendable(user_id, key, now, lock?) do
+  defp spendable(user_id, key, now, lock?, scope) do
     Grant
-    |> Ash.Query.for_read(:spendable, %{user_id: user_id, feature_key: key, at: now})
+    |> Ash.Query.for_read(:spendable, spendable_args(user_id, key, now, scope))
     |> then(&if(lock?, do: Ash.Query.lock(&1, :for_update), else: &1))
     |> Ash.read!(authorize?: false)
   end
@@ -453,9 +518,36 @@ defmodule UdinBilling.Quotas do
   # "purchase:<id>:3" -> "purchase:<id>": the source a lot belongs to.
   defp owner(source_key), do: String.replace(source_key, ~r/:\d+\z/, "")
 
+  defp spendable_args(user_id, key, now, :any),
+    do: %{user_id: user_id, feature_key: key, at: now, any_scope: true}
+
+  defp spendable_args(user_id, key, now, scope),
+    do: %{user_id: user_id, feature_key: key, at: now, scope: scope}
+
+  # Same rule as the `:spendable` read, for lots that don't exist yet.
+  defp usable?(_scopes, :any), do: true
+  defp usable?([], _scope), do: true
+  defp usable?(_scopes, nil), do: false
+  defp usable?(scopes, scope), do: scope in scopes
+
+  # Which lots a read or spend may use: those valid for one scope (nil = only lots
+  # without scopes), or `:any` for every lot the user owns.
+  defp scope_filter(:any), do: :any
+  defp scope_filter(nil), do: nil
+  defp scope_filter(scope), do: to_string(scope)
+
+  defp units(nil), do: :unlimited
+  defp units(count), do: count
+
+  # Never-expiring units last, like the `:spendable` read's order.
+  defp soonest_first(nil, _b), do: false
+  defp soonest_first(_a, nil), do: true
+  defp soonest_first(a, b), do: DateTime.compare(a, b) != :gt
+
   # Lots the current cycle will have but that don't exist yet count at their full amount.
-  defp pending(sources, key, lot_keys, now) do
+  defp pending(sources, key, lot_keys, now, scope) do
     for lot <- wanted_lots(sources, key, now),
+        usable?(lot.scopes, scope),
         not MapSet.member?(lot_keys, {lot.source_key, key}) do
       %{remaining: lot.remaining, amount: lot.amount, expires_at: lot.expires_at}
     end
@@ -521,6 +613,7 @@ defmodule UdinBilling.Quotas do
          key: key,
          amount: amount,
          reference: opts |> Keyword.fetch!(:reference) |> to_string(),
+         scope: opts |> Keyword.get(:scope) |> scope_filter(),
          now: Keyword.get(opts, :now, DateTime.utc_now())
        }}
     end

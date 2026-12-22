@@ -9,6 +9,9 @@ defmodule UdinBilling.PurchasesTest do
     %{user: user_fixture(), plan: plan_fixture()}
   end
 
+  defp listen(status),
+    do: :telemetry_test.attach_event_handlers(self(), [[:udin_billing, :purchase, status]])
+
   defp left(user, now \\ DateTime.add(@t0, 60)),
     do: elem(Quotas.balance(user.id, "rides", now: now), 1).remaining
 
@@ -181,6 +184,77 @@ defmodule UdinBilling.PurchasesTest do
     end
   end
 
+  describe "require_refund/2" do
+    test "keeps a paid purchase for refund and withdraws its unused units", %{
+      user: user,
+      plan: plan
+    } do
+      purchase = paid_purchase_fixture(user, plan, paid_at: @t0)
+
+      assert {:ok, kept} = Purchases.require_refund(purchase.id, "the seat was taken")
+
+      assert kept.status == :refund_required
+      assert kept.failure_reason == "the seat was taken"
+      assert left(user) == 0
+    end
+
+    test "can then be refunded", %{user: user, plan: plan} do
+      purchase = paid_purchase_fixture(user, plan, paid_at: @t0)
+      {:ok, _} = Purchases.require_refund(purchase.id, "the seat was taken")
+
+      assert {:ok, %{status: :refunded}} = Purchases.refund(purchase.id, "refunded on Paymob")
+    end
+
+    test "units already used stay used", %{user: user, plan: plan} do
+      purchase = paid_purchase_fixture(user, plan, paid_at: @t0)
+      {:ok, _} = Quotas.consume(user.id, "rides", reference: "b1", now: DateTime.add(@t0, 60))
+
+      {:ok, _} = Purchases.require_refund(purchase.id, "support")
+
+      assert [%{status: :committed}] = Ash.read!(Usage, authorize?: false)
+    end
+
+    test "a repeat changes nothing", %{user: user, plan: plan} do
+      purchase = paid_purchase_fixture(user, plan, paid_at: @t0)
+      {:ok, _} = Purchases.require_refund(purchase.id, "first")
+
+      assert {:ok, %{status: :refund_required, failure_reason: "first"}} =
+               Purchases.require_refund(purchase.id, "second")
+    end
+
+    test "only a paid purchase can be kept for refund", %{user: user, plan: plan} do
+      {:ok, pending} = Purchases.start(user.id, plan.id, "fake")
+
+      assert {:error, {:purchase_not_refundable, :pending}} =
+               Purchases.require_refund(pending.id, "x")
+    end
+
+    test "is announced once", %{user: user, plan: plan} do
+      purchase = paid_purchase_fixture(user, plan)
+      ref = listen(:refund_required)
+
+      {:ok, _} = Purchases.require_refund(purchase.id, "x")
+      {:ok, _} = Purchases.require_refund(purchase.id, "x")
+
+      assert_received {[:udin_billing, :purchase, :refund_required], ^ref, _, %{purchase_id: id}}
+      assert id == purchase.id
+      refute_received {[:udin_billing, :purchase, :refund_required], ^ref, _, _}
+    end
+  end
+
+  describe "unlisted plans" do
+    test "aren't in the plans for sale but can be bought by id", %{user: user} do
+      listed = plan_fixture()
+      unlisted = plan_fixture(%{listed: false})
+
+      ids = Enum.map(UdinBilling.plans_for_sale(), & &1.id)
+      assert listed.id in ids
+      refute unlisted.id in ids
+
+      assert {:ok, %{status: :pending}} = Purchases.start(user.id, unlisted.id, "fake")
+    end
+  end
+
   describe "record_paid (store top-ups, gifts)" do
     test "records once per provider reference", %{user: user, plan: plan} do
       assert {:ok, first} =
@@ -258,9 +332,6 @@ defmodule UdinBilling.PurchasesTest do
   end
 
   describe "status events" do
-    defp listen(status),
-      do: :telemetry_test.attach_event_handlers(self(), [[:udin_billing, :purchase, status]])
-
     test "a failed payment is announced once", %{user: user, plan: plan} do
       {:ok, purchase} = Purchases.start(user.id, plan.id, "fake")
       ref = listen(:failed)

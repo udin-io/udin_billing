@@ -102,6 +102,7 @@ defmodule UdinBilling.Purchase do
         :amount,
         :currency,
         :features,
+        :scopes,
         :validity_unit,
         :validity_count,
         :cycle_unit,
@@ -161,6 +162,18 @@ defmodule UdinBilling.Purchase do
       require_atomic? false
       validate attribute_equals(:status, :cancelled)
       change UdinBilling.Changes.RecordLatePayment
+    end
+
+    update :require_refund do
+      description """
+      Keeps a paid purchase's money for refund: the app couldn't deliver what was bought
+      (e.g. the seat paid for was taken meanwhile). `UdinBilling.Purchases.require_refund/2`
+      also withdraws its unused units.
+      """
+
+      accept [:failure_reason]
+      validate attribute_equals(:status, :paid), message: "only paid purchases can be refunded"
+      change set_attribute(:status, :refund_required)
     end
 
     update :mark_failed do
@@ -263,6 +276,12 @@ defmodule UdinBilling.Purchase do
       default: :pending,
       constraints: [one_of: [:pending, :paid, :failed, :cancelled, :refund_required, :refunded]],
       public?: true
+
+    attribute :scopes, {:array, :string},
+      allow_nil?: false,
+      default: [],
+      public?: true,
+      description: "Copied from the plan: where its units can be spent (empty = anywhere)"
 
     attribute :features, :map, allow_nil?: false, default: %{}, public?: true
     attribute :validity_unit, :atom, constraints: [one_of: @units], public?: true

@@ -1,7 +1,7 @@
 defmodule UdinBilling.Terms do
   @moduledoc """
   The copy of a plan's terms that a purchase or subscription keeps from the moment it
-  starts: price, features, validity and cycle.
+  starts: price, features, scopes, validity and cycle.
 
   ## Why
   "Editing a plan never changes what a buyer has" needs one definition of what is copied.
@@ -9,7 +9,7 @@ defmodule UdinBilling.Terms do
   """
   alias UdinBilling.Plan
 
-  @fields [:features, :validity_unit, :validity_count, :cycle_unit, :cycle_count]
+  @fields [:features, :scopes, :validity_unit, :validity_count, :cycle_unit, :cycle_count]
 
   @doc "Attributes to copy from `plan` onto a purchase or subscription."
   @spec from_plan(struct()) :: map()

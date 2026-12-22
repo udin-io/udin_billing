@@ -53,7 +53,9 @@ defmodule UdinBilling.Catalog do
     :is_default,
     :sort_order,
     :metadata,
-    :after_subscription
+    :after_subscription,
+    :scopes,
+    :listed
   ]
   @feature_fields [:name, :description, :sort_order]
 
@@ -222,6 +224,8 @@ defmodule UdinBilling.Catalog do
       "after_subscription" => Atom.to_string(plan.after_subscription),
       "provider_product_ids" => plan.provider_product_ids,
       "metadata" => plan.metadata,
+      "scopes" => plan.scopes,
+      "listed" => plan.listed,
       "features" => included(plan.features)
     }
   end

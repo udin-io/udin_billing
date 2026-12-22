@@ -163,6 +163,7 @@ defmodule UdinBilling.Web.PlanForm do
       "sort_order" => "0",
       "recommended" => "false",
       "after_subscription" => "continue",
+      "scopes" => "",
       "product_ids" => Map.new(providers(), &{&1, ""}),
       "features" => Map.new(catalog, &{&1.key, feature_params(&1, nil)})
     }
@@ -190,6 +191,7 @@ defmodule UdinBilling.Web.PlanForm do
       "sort_order" => to_string(plan.sort_order),
       "recommended" => to_string(plan.metadata["recommended"] == true),
       "after_subscription" => Atom.to_string(plan.after_subscription),
+      "scopes" => scopes_value(plan.scopes),
       "product_ids" =>
         Map.new(providers(), fn provider ->
           {provider,
@@ -304,10 +306,26 @@ defmodule UdinBilling.Web.PlanForm do
     |> put(:sort_order, integer(params["sort_order"]) || 0)
     |> put(:metadata, %{"recommended" => Fields.checked?(params["recommended"])})
     |> put(:after_subscription, after_subscription(kind, params["after_subscription"]))
+    |> put(:scopes, scopes(kind, params["scopes"]))
     |> put(:provider_product_ids, product_ids(params["product_ids"]))
     |> require_store_ids(sold_through)
     |> put_features(params["features"] || %{}, catalog)
   end
+
+  @doc """
+  The form value of a list of scopes: the ids joined by commas (`""` = anywhere). Scope ids
+  are the app's own ids (e.g. UUIDs), which never contain a comma.
+  """
+  @spec scopes_value([String.t()]) :: String.t()
+  def scopes_value(scopes), do: Enum.join(scopes, ",")
+
+  # The free plan is everyone's, so it's never limited to a place.
+  defp scopes(:free, _value), do: []
+
+  defp scopes(_kind, value) when is_binary(value),
+    do: value |> String.split(",", trim: true) |> Enum.map(&String.trim/1)
+
+  defp scopes(_kind, _value), do: []
 
   # The free plan is never sold, so it's always direct (and costs 0).
   defp sold_through(:free, _value), do: :direct
