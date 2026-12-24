@@ -24,7 +24,8 @@ defmodule UdinBilling.Plan do
       list, e.g. `%{"revenuecat" => ["basic_monthly", "basic_monthly:monthly"]}` (App
       Store id and Google Play `product:base_plan` id).
     * `scopes` - where the plan's units can be spent, as ids the app chooses (Family-Corp:
-      the ids of one route and its return route). Empty = anywhere. A spend names its
+      the ids of one route and its return route). Empty = anywhere. Saved sorted and
+      without repeats, so the order the app sends them in never matters. A spend names its
       scope (`UdinBilling.Quotas.consume/3` with `scope:`) and only uses units valid for it.
       Copied onto each purchase like the other terms.
     * `listed` - shown in the plans for sale (`UdinBilling.plans_for_sale/0`). An unlisted
@@ -102,6 +103,7 @@ defmodule UdinBilling.Plan do
       primary? true
       accept @editable_fields
       argument :features, :map, default: %{}
+      change UdinBilling.Changes.NormalizeScopes
       change UdinBilling.Changes.DefaultCycle
       change UdinBilling.Changes.StorePlanHasNoPrice
       change UdinBilling.Changes.SyncPlanFeatures
@@ -112,6 +114,7 @@ defmodule UdinBilling.Plan do
       accept @editable_fields
       argument :features, :map
       require_atomic? false
+      change UdinBilling.Changes.NormalizeScopes
       change UdinBilling.Changes.DefaultCycle
       change UdinBilling.Changes.StorePlanHasNoPrice
       change UdinBilling.Changes.SyncPlanFeatures
@@ -179,6 +182,7 @@ defmodule UdinBilling.Plan do
       message: "recurring plans need a billing period"
 
     validate UdinBilling.Validations.CycleWithinPeriod
+    validate UdinBilling.Validations.ResetsAllowed
 
     validate compare(:price, less_than_or_equal_to: 0),
       where: [attribute_equals(:kind, :free)],
@@ -206,6 +210,8 @@ defmodule UdinBilling.Plan do
     validate UdinBilling.Validations.OriginalPriceAbovePrice
 
     validate UdinBilling.Validations.ScopeRequired
+
+    validate UdinBilling.Validations.UnitPriceRequired
 
     validate attribute_equals(:kind, :free),
       where: [attribute_equals(:is_default, true)],
@@ -387,6 +393,41 @@ defmodule UdinBilling.Plan do
     |> Ash.Query.for_read(:with_provider_products, %{provider: provider})
     |> Ash.read!(authorize?: false)
     |> Enum.find(&(product_id in List.wrap(&1.provider_product_ids[provider])))
+  end
+
+  @doc """
+  `scopes` sorted and without repeats: the one form of a place, whatever order the app
+  sends its ids in. Plans are saved this way (`UdinBilling.Changes.NormalizeScopes`).
+  """
+  @spec normalize_scopes([String.t()] | nil) :: [String.t()]
+  def normalize_scopes(nil), do: []
+  def normalize_scopes(scopes), do: scopes |> Enum.uniq() |> Enum.sort()
+
+  @doc """
+  The one text form of a place: its scopes normalized (`normalize_scopes/1`) and joined
+  by commas, `""` for anywhere. Unit prices, bundle counts and the dashboard's choice all
+  key a place by it. Scope ids are the app's own ids (e.g. UUIDs), never with a comma.
+  """
+  @spec place_key([String.t()] | nil) :: String.t()
+  def place_key(scopes), do: scopes |> normalize_scopes() |> Enum.join(",")
+
+  @doc "`\"basic\"` → `\"basic-v2\"`, `\"basic-v2\"` → `\"basic-v3\"`: the code of a plan's next version."
+  @spec next_version_code(String.t()) :: String.t()
+  def next_version_code(code) do
+    case Regex.run(~r/\A(.*)-v(\d+)\z/, code) do
+      [_, base, n] -> "#{base}-v#{String.to_integer(n) + 1}"
+      nil -> code <> "-v2"
+    end
+  end
+
+  @doc """
+  `code` when no plan has it, on sale or not, otherwise its first later version that is
+  free: `"basic-v2"`, `"basic-v3"`, and so on.
+  """
+  @spec free_code(String.t()) :: String.t()
+  def free_code(code) do
+    taken? = __MODULE__ |> Ash.Query.filter(code == ^code) |> Ash.exists?(authorize?: false)
+    if taken?, do: code |> next_version_code() |> free_code(), else: code
   end
 
   @doc "The active default (free) plan, or nil."

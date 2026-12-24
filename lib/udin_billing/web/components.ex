@@ -14,9 +14,11 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     alias Phoenix.LiveView.JS
 
-    # {key, path, shown when}: :always, or :dev_tools for the developer pages.
+    # {key, path, shown when}: :always, :dev_tools for the developer pages, or :unit_prices
+    # when the app prices one unit per place.
     @nav [
       {:plans, "", :always},
+      {:unit_prices, "/unit-prices", :unit_prices},
       {:features, "/features", :dev_tools},
       {:users, "/users", :always},
       {:payments, "/payments", :always},
@@ -25,6 +27,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     ]
 
     defp nav_label(:plans), do: gettext("Plans")
+    defp nav_label(:unit_prices), do: gettext("Unit prices")
     defp nav_label(:features), do: gettext("Features")
     defp nav_label(:users), do: gettext("Users")
     defp nav_label(:payments), do: gettext("Payments")
@@ -131,6 +134,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     defp shown?(:always, _assigns), do: true
     defp shown?(:dev_tools, assigns), do: assigns.dev_tools
+    defp shown?(:unit_prices, _assigns), do: UdinBilling.Config.unit_prices?()
 
     # No attribute for :system, so the stylesheet falls back to the OS and host settings.
     defp theme_attr(:system), do: nil
@@ -148,6 +152,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     attr :variant, :string, default: "secondary", values: ~w(primary secondary danger ghost)
     attr :type, :string, default: "button"
+    attr :class, :any, default: nil, doc: "Extra classes, for a button that isn't a link"
     attr :rest, :global, include: ~w(disabled form name value navigate patch href)
     slot :inner_block, required: true
 
@@ -158,7 +163,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     def button(assigns) do
       ~H"""
-      <button type={@type} class={"ub-btn ub-btn-#{@variant}"} {@rest}>
+      <button type={@type} class={["ub-btn ub-btn-#{@variant}", @class]} {@rest}>
         {render_slot(@inner_block)}
       </button>
       """
@@ -614,6 +619,47 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         .ub-table th, .ub-table td { padding: 10px 12px; border-bottom: 1px solid var(--ub-line); text-align: start; vertical-align: middle; }
         .ub-table th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ub-muted); background: var(--ub-bg); }
         .ub-table tr:last-child td { border-bottom: 0; }
+        .ub-lead { max-width: 68ch; margin: 0; color: var(--ub-muted); }
+        .ub-missing { color: var(--ub-warn); font-weight: 600; font-size: 13px; }
+        .ub-missing a { color: inherit; text-underline-offset: 2px; }
+        .ub-prices { max-width: 860px; container-type: inline-size; }
+        .ub-prices-status { margin: 0; padding: 12px 16px; color: var(--ub-warn); font-weight: 600; border-bottom: 1px solid var(--ub-line); }
+        .ub-prices .ub-table th, .ub-prices .ub-table td { padding: 10px 16px; }
+        .ub-prices .ub-table th { background: none; color: var(--ub-ink); font-size: 14px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+        .ub-prices .ub-table thead th { color: var(--ub-muted); font-size: 13px; }
+        .ub-prices .ub-table th .ub-missing { display: block; font-size: 12.5px; font-weight: 500; }
+        .ub-prices .ub-table tbody tr:last-child th { border-bottom: 0; }
+        .ub-prices .ub-prices-action { text-align: end; }
+        .ub-prices-label { display: none; }
+        .ub-price-form { display: grid; grid-template-columns: 150px auto; justify-content: start; gap: 4px 8px; }
+        .ub-price-form .ub-btn { justify-self: start; }
+        .ub-price-form .ub-btn.is-idle { visibility: hidden; }
+        .ub-price-form .ub-error { grid-column: 1 / -1; }
+        .ub-money { display: flex; align-items: center; border: 1px solid transparent; border-radius: 6px; background: color-mix(in srgb, var(--ub-line) 60%, var(--ub-surface)); }
+        .ub-money input { flex: 1; min-width: 0; padding: 7px 4px 7px 10px; border: 0; outline: 0; background: none; color: var(--ub-ink); font: inherit; font-variant-numeric: tabular-nums; text-align: right; }
+        .ub-money span { padding-right: 10px; color: var(--ub-muted); font-size: 13px; }
+        .ub-money:hover { border-color: var(--ub-muted); }
+        .ub-money:focus-within { background: var(--ub-surface); border-color: var(--ub-accent); outline: 1px solid var(--ub-accent); }
+        .ub-money.is-missing:not(:focus-within) { background: var(--ub-warn-soft); }
+        .has-error .ub-money, .has-error .ub-money:focus-within { border-color: var(--ub-bad); outline-color: var(--ub-bad); }
+        @container (max-width: 640px) {
+          .ub-prices .ub-table, .ub-prices .ub-table tbody { display: block; }
+          .ub-prices .ub-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+          .ub-prices .ub-table tbody tr { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; padding: 14px 16px; border-bottom: 1px solid var(--ub-line); }
+          .ub-prices .ub-table tbody tr:last-child { border-bottom: 0; }
+          .ub-prices .ub-table tbody th, .ub-prices .ub-table tbody td { padding: 0; border: 0; }
+          .ub-prices .ub-table tbody td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+          .ub-prices-label { display: inline; margin-inline-end: 4px; color: var(--ub-muted); }
+          .ub-prices .ub-prices-action { grid-column: 1 / -1; text-align: start; }
+          .ub-prices .ub-prices-action .ub-btn { padding-inline: 0; }
+          .ub-prices .ub-prices-action:not(:has(button)) { display: none; }
+        }
+        .ub-sum { margin: 0; align-self: end; font-variant-numeric: tabular-nums; }
+        .ub-sum div { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
+        .ub-sum div + .ub-sum-total { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--ub-line); font-weight: 700; }
+        .ub-sum dt span { color: var(--ub-muted); margin-inline-start: 6px; }
+        .ub-sum dd { margin: 0; }
+        .ub-sum-total.is-saving dd { color: var(--ub-good); }
         .ub-table .ub-center { text-align: center; }
         .ub-plan { display: flex; flex-direction: column; gap: 10px; }
         .ub-plan.is-inactive { opacity: .65; }

@@ -236,4 +236,18 @@ defmodule UdinBilling.ScopesTest do
                Quotas.by_source(user.id, "rides", now: at(5))
     end
   end
+
+  describe "order and repeats" do
+    test "a plan keeps its scopes sorted, without repeats" do
+      plan = plan_fixture(%{scopes: ["route-b", "route-a", "route-b"], features: %{"rides" => 5}})
+
+      assert plan.scopes == ["route-a", "route-b"]
+    end
+
+    test "the app's places come back sorted too" do
+      with_env(:scope_options, {UdinBilling.Test.ScopeOptions, :reversed}, fn ->
+        assert [%{scopes: ["north", "north-back"]}] = UdinBilling.Config.scope_options()
+      end)
+    end
+  end
 end

@@ -58,6 +58,41 @@ defmodule UdinBilling.DataCase do
     end
   end
 
+  @doc """
+  Sets `:udin_billing` `key` to `value` for the rest of the test; restored when it ends.
+  Call it from a test or a `setup`.
+  """
+  def put_env(key, value) do
+    # Only the first change of a key in a test remembers what to restore: a second change
+    # (a test turning off what its setup turned on) must still restore the value from
+    # before the test, not the setup's.
+    restored = Process.get({__MODULE__, :env_restored}, MapSet.new())
+
+    unless MapSet.member?(restored, key) do
+      previous = Application.fetch_env(:udin_billing, key)
+      Process.put({__MODULE__, :env_restored}, MapSet.put(restored, key))
+
+      ExUnit.Callbacks.on_exit({__MODULE__, :env, key}, fn ->
+        case previous do
+          {:ok, old} -> Application.put_env(:udin_billing, key, old)
+          :error -> Application.delete_env(:udin_billing, key)
+        end
+      end)
+    end
+
+    Application.put_env(:udin_billing, key, value)
+  end
+
+  @doc """
+  Turns on unit prices for the test (`setup :enable_unit_prices`): the test app's places
+  (`UdinBilling.Test.ScopeOptions.places/0`), `rides` as the unit, named "Single ride".
+  """
+  def enable_unit_prices(_context \\ %{}) do
+    put_env(:scope_options, {UdinBilling.Test.ScopeOptions, :places})
+    put_env(:unit_counter, "rides")
+    put_env(:unit_name, %{"en" => "Single ride", "ar" => "رحلة واحدة"})
+  end
+
   @doc "Runs `fun` with `:udin_billing` `key` set to `value`, restoring it afterwards."
   def with_env(key, value, fun) do
     previous = Application.fetch_env(:udin_billing, key)

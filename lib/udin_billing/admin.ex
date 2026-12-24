@@ -320,7 +320,7 @@ defmodule UdinBilling.Admin do
     with :ok <- authorize(actor),
          {:ok, catalog} <- UdinBilling.Catalog.decode(json) do
       if opts[:dry_run],
-        do: {:ok, UdinBilling.Catalog.changes(catalog)},
+        do: {:ok, UdinBilling.Catalog.changes(catalog, opts)},
         else: UdinBilling.Catalog.apply_catalog(catalog, opts)
     end
   end
@@ -375,7 +375,11 @@ defmodule UdinBilling.Admin do
 
   # -- helpers ----------------------------------------------------------------
 
-  defp authorize(actor), do: if(Config.admin?(actor), do: :ok, else: {:error, :forbidden})
+  @doc false
+  # The one admin check every admin-only function runs first (here and in
+  # `UdinBilling.UnitPrices`).
+  @spec authorize(term()) :: :ok | {:error, :forbidden}
+  def authorize(actor), do: if(Config.admin?(actor), do: :ok, else: {:error, :forbidden})
 
   defp run_update(record, action, actor) do
     with :ok <- authorize(actor) do

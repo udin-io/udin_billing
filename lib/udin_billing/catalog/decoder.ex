@@ -10,7 +10,7 @@ defmodule UdinBilling.Catalog.Decoder do
   Business rules (prices, periods, feature values) are checked again by the resources'
   own validations when the catalog is applied.
   """
-  alias UdinBilling.FeatureValue
+  alias UdinBilling.{FeatureValue, Plan}
 
   @format "udin_billing.catalog"
   @version 1
@@ -111,7 +111,7 @@ defmodule UdinBilling.Catalog.Decoder do
     |> required(:sort_order, integer(item["sort_order"] || 0), place, "sort_order")
     |> required(:metadata, map(item["metadata"] || %{}), place, "metadata")
     # Files written before these fields existed: no scopes, listed.
-    |> required(:scopes, strings(Map.get(item, "scopes", [])), place, "scopes")
+    |> required(:scopes, scopes(Map.get(item, "scopes", [])), place, "scopes")
     |> required(:listed, boolean(Map.get(item, "listed", true)), place, "listed")
     |> required(
       :after_subscription,
@@ -248,11 +248,12 @@ defmodule UdinBilling.Catalog.Decoder do
   defp boolean(value) when is_boolean(value), do: value
   defp boolean(_value), do: nil
 
-  defp strings(values) when is_list(values) do
-    if Enum.all?(values, &(is_binary(&1) and &1 != "")), do: values, else: nil
+  # In the form plans are saved in, so a file listing them in another order isn't a change.
+  defp scopes(values) when is_list(values) do
+    if Enum.all?(values, &(is_binary(&1) and &1 != "")), do: Plan.normalize_scopes(values)
   end
 
-  defp strings(_values), do: nil
+  defp scopes(_values), do: nil
 
   defp map(value) when is_map(value), do: value
   defp map(_value), do: nil

@@ -76,6 +76,17 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end
     end
 
+    def on_mount(:unit_prices, _params, _session, socket) do
+      if Config.unit_prices?() do
+        {:cont, socket}
+      else
+        {:halt,
+         socket
+         |> put_flash(:error, gettext("Unit prices aren't used here."))
+         |> push_navigate(to: socket.assigns.ub_base)}
+      end
+    end
+
     def on_mount(:developer_tools, _params, _session, socket) do
       if socket.assigns.ub_dev_tools do
         {:cont, socket}

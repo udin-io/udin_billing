@@ -20,6 +20,9 @@ defmodule UdinBilling.Catalog do
     * A **features-only** file (no `plans` key; `export(only: :features)`) is for apps
       where admins manage plans in each environment: importing it never touches or
       reports plans.
+    * Where the app prices one unit per place, a bundle put on sale needs its place's price
+      in the file (in any order) or in the database, as in the dashboard
+      (`UdinBilling.Validations.UnitPriceRequired`), or nothing is applied.
     * A feature's kind (switch / counter) can't change, as in the dashboard.
     * Features the app's code needs (`config :udin_billing, required_features: [...]`)
       must exist after an import, or nothing is applied.
@@ -31,8 +34,9 @@ defmodule UdinBilling.Catalog do
 
   In a release (no Mix): `UdinBilling.Catalog.import_file(path, dry_run: true)`.
   """
-  alias UdinBilling.{Config, Feature, Plan, PlanFeature, Transaction}
+  alias UdinBilling.{Config, Feature, Plan, PlanFeature, Transaction, UnitPrices}
   alias UdinBilling.Catalog.Decoder
+  alias UdinBilling.Validations.UnitPriceRequired
 
   require Ash.Query
 
@@ -102,9 +106,12 @@ defmodule UdinBilling.Catalog do
   @spec decode(String.t()) :: {:ok, Decoder.t()} | {:error, [String.t()]}
   defdelegate decode(json), to: Decoder
 
-  @doc "What importing `catalog` would change, without changing anything."
-  @spec changes(Decoder.t()) :: changes()
-  def changes(catalog) do
+  @doc """
+  What importing `catalog` would change, without changing anything. Takes
+  `apply_catalog/2`'s options.
+  """
+  @spec changes(Decoder.t(), keyword()) :: changes()
+  def changes(catalog, opts \\ []) do
     db_features = Map.new(features(), &{&1.key, &1})
     db_plans = Map.new(plans(), &{&1.code, &1})
 
@@ -117,7 +124,10 @@ defmodule UdinBilling.Catalog do
         features: Map.keys(db_features) -- Enum.map(catalog.features, & &1.key),
         plans: not_in_file(catalog.plans, db_plans)
       },
-      errors: kind_errors(catalog.features, db_features) ++ required_errors(catalog, db_features)
+      errors:
+        kind_errors(catalog.features, db_features) ++
+          required_errors(catalog, db_features) ++
+          unit_price_errors(catalog.plans || [], plan_changes, db_plans, opts)
     }
   end
 
@@ -131,7 +141,7 @@ defmodule UdinBilling.Catalog do
   @spec apply_catalog(Decoder.t(), keyword()) ::
           {:ok, changes()} | {:error, [String.t()] | term()}
   def apply_catalog(catalog, opts \\ []) do
-    case changes(catalog) do
+    case changes(catalog, opts) do
       %{errors: [_ | _] = errors} ->
         {:error, errors}
 
@@ -160,7 +170,7 @@ defmodule UdinBilling.Catalog do
   def import_file(path \\ default_path(), opts \\ []) do
     with {:ok, json} <- read(path),
          {:ok, catalog} <- decode(json) do
-      if opts[:dry_run], do: {:ok, changes(catalog)}, else: apply_catalog(catalog, opts)
+      if opts[:dry_run], do: {:ok, changes(catalog, opts)}, else: apply_catalog(catalog, opts)
     end
   end
 
@@ -290,6 +300,45 @@ defmodule UdinBilling.Catalog do
           "feature #{key} is required by the app's code but is in neither the file nor the database"
   end
 
+  # Bundles the import puts on sale at a place that has no unit price after it. The rule is
+  # the dashboard's (`UnitPriceRequired`): one already on sale there may still be edited.
+  defp unit_price_errors(plans, plan_changes, db_plans, opts) do
+    put_on_sale = for c <- plan_changes, put_on_sale?(c), into: MapSet.new(), do: c.key
+
+    if Config.unit_prices?() do
+      priced = priced_places(plans, db_plans, opts[:deactivate_missing] == true)
+
+      for plan <- plans,
+          plan.code in put_on_sale,
+          plan.status == :active and plan.listed and plan.kind != :free and plan.scopes != [],
+          Plan.place_key(plan.scopes) not in priced,
+          do:
+            "plan #{plan.code}: its place has no unit price in the file or the database. " <>
+              "Add the price or take the plan off sale"
+    else
+      []
+    end
+  end
+
+  defp put_on_sale?(%{action: :create}), do: true
+
+  defp put_on_sale?(%{fields: fields}),
+    do: Enum.any?(fields, &(&1 in [:scopes, :status, :listed]))
+
+  # The places priced once the file is imported: by its plans, and by the database's that
+  # it leaves alone.
+  defp priced_places(plans, db_plans, deactivate_missing?) do
+    kept =
+      if deactivate_missing?,
+        do: [],
+        else: db_plans |> Map.drop(Enum.map(plans, & &1.code)) |> Map.values()
+
+    for plan <- plans ++ kept,
+        plan.status == :active and UnitPrices.unit_plan?(plan),
+        into: MapSet.new(),
+        do: Plan.place_key(plan.scopes)
+  end
+
   # A features-only file says nothing about plans, so no plan is "missing" from it.
   defp not_in_file(nil, _db_plans), do: []
   defp not_in_file(plans, db_plans), do: Map.keys(db_plans) -- Enum.map(plans, & &1.code)
@@ -332,12 +381,16 @@ defmodule UdinBilling.Catalog do
   end
 
   defp write_plan(:unchanged, plan), do: {:ok, plan}
-  defp write_plan(:create, plan), do: Ash.create(Plan, plan, authorize?: false)
+
+  defp write_plan(:create, plan),
+    do: Ash.create(Plan, plan, authorize?: false, context: UnitPriceRequired.skip())
 
   defp write_plan(:update, plan) do
     Plan
     |> Ash.get!(%{code: plan.code}, authorize?: false)
-    |> Ash.Changeset.for_update(:update, Map.delete(plan, :code))
+    |> Ash.Changeset.for_update(:update, Map.delete(plan, :code),
+      context: UnitPriceRequired.skip()
+    )
     |> Ash.update(authorize?: false)
   end
 

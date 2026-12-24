@@ -420,6 +420,101 @@ defmodule UdinBilling.Web.PlanFormLiveTest do
     assert has_element?(view, ~s(#plan-feature-rides-limit[value="12"]))
   end
 
+  test "a copy of a hidden plan is hidden, a copy of a listed one is listed", %{conn: conn} do
+    for listed? <- [false, true] do
+      plan = plan_fixture(%{code: "source-#{listed?}", listed: listed?})
+      {:ok, view, _html} = live(conn, "/admin/billing/plans/new?copy=#{plan.id}")
+      view |> form("#plan-form") |> render_submit()
+
+      copy = plan_by_code("source-#{listed?}-copy")
+      assert copy.listed == listed?
+      assert copy.id in Enum.map(UdinBilling.plans_for_sale(), & &1.id) == listed?
+    end
+  end
+
+  describe "with plan_resets off" do
+    test "a new plan has an expiry and no counter reset", %{conn: conn} do
+      with_env(:plan_resets, false, fn ->
+        {:ok, view, html} = live(conn, "/admin/billing/plans/new")
+        refute html =~ "Counter reset"
+        assert html =~ "How long it lasts"
+
+        view
+        |> form("#plan-form",
+          plan: %{code: "pack", name: %{en: "Pack", ar: "باقة"}, price: "100"}
+        )
+        |> render_submit()
+
+        assert %{validity_unit: :month, cycle_unit: nil} = plan_by_code("pack")
+      end)
+    end
+
+    test "a plan that already resets shows it, and its copy and new version don't reset",
+         %{conn: conn} do
+      plan = plan_fixture(%{code: "older", cycle_unit: :week, cycle_count: 1})
+
+      with_env(:plan_resets, false, fn ->
+        {:ok, _view, html} = live(conn, "/admin/billing/plans/#{plan.id}/edit")
+        assert html =~ "Counter reset"
+
+        for {query, code} <- [
+              {"copy=#{plan.id}", "older-copy"},
+              {"copy=#{plan.id}&replace=true", "older-v2"}
+            ] do
+          {:ok, view, html} = live(conn, "/admin/billing/plans/new?#{query}")
+          refute html =~ "Counter reset"
+          view |> form("#plan-form") |> render_submit()
+          assert plan_by_code(code).cycle_unit == nil
+        end
+      end)
+    end
+
+    test "it's offered by default", %{conn: conn} do
+      {:ok, _view, html} = live(conn, "/admin/billing/plans/new")
+      assert html =~ "Counter reset"
+    end
+  end
+
+  describe "the counter bundles sell (`:unit_counter`)" do
+    test "is always included: Limited is chosen and an amount is needed", %{conn: conn} do
+      enable_unit_prices()
+      {:ok, _} = UdinBilling.UnitPrices.set(["south"], Decimal.new(40), %{admin: true})
+      {:ok, view, _html} = live(conn, "/admin/billing/plans/new")
+
+      refute has_element?(view, "#plan-feature-rides-off")
+      assert has_element?(view, "#plan-feature-rides-limited[checked]")
+      # Any other counter can still be left out.
+      assert has_element?(view, "#plan-feature-reel_imports-off[checked]")
+
+      pack = %{code: "pack", name: %{en: "Pack", ar: "باقة"}, price: "100", scopes: "south"}
+      view |> form("#plan-form", plan: pack) |> render_submit()
+      assert has_element?(view, "#feature-rides .ub-error")
+      refute plan_by_code("pack")
+
+      # A request made by hand can't leave it out either.
+      render_submit(view, "save", %{
+        "plan" => %{"features" => %{"rides" => %{"mode" => "off"}}}
+      })
+
+      refute plan_by_code("pack")
+
+      view
+      |> form("#plan-form", plan: Map.put(pack, :features, %{rides: %{mode: "limited"}}))
+      |> render_change()
+
+      view
+      |> form("#plan-form", plan: Map.put(pack, :features, %{rides: %{limit: "10"}}))
+      |> render_submit()
+
+      assert plan_by_code("pack").features == %{"rides" => 10}
+    end
+
+    test "without one, every counter can be left out", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/billing/plans/new")
+      assert has_element?(view, "#plan-feature-rides-off[checked]")
+    end
+  end
+
   describe "a plan with buyers" do
     setup do
       plan =
@@ -451,6 +546,20 @@ defmodule UdinBilling.Web.PlanFormLiveTest do
       plan = Ash.get!(Plan, plan.id, authorize?: false)
       assert plan.name["en"] == "Weekly bundle"
       assert plan.features == %{"rides" => 10, "share_recipe" => true}
+    end
+
+    test "a new version of a hidden plan stays hidden", %{conn: conn, plan: plan} do
+      Ash.update!(plan, %{listed: false}, authorize?: false)
+
+      {:ok, view, _html} = live(conn, "/admin/billing/plans/new?copy=#{plan.id}&replace=true")
+      view |> form("#plan-form") |> render_submit()
+
+      code = Plan.next_version_code(plan.code)
+      new = Plan |> Ash.Query.filter(code == ^code) |> Ash.read_one!(authorize?: false)
+
+      assert new.status == :active
+      refute new.listed
+      refute new.id in Enum.map(UdinBilling.plans_for_sale(), & &1.id)
     end
 
     test "a new version is created and the old plan goes off sale", %{conn: conn, plan: plan} do

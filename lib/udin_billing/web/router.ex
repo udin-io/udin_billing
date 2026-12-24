@@ -56,6 +56,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
               as: :udin_billing_plan_edit
             )
 
+            live("/unit-prices", UdinBilling.Web.UnitPricesLive, :index,
+              as: :udin_billing_unit_prices
+            )
+
             live("/features", UdinBilling.Web.FeaturesLive, :index, as: :udin_billing_features)
 
             live("/features/new", UdinBilling.Web.FeaturesLive, :new,

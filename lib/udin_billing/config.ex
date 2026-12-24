@@ -46,6 +46,12 @@ defmodule UdinBilling.Config do
       `[%{label: "Dokki ⇄ Nasr City", scopes: ["<id>", "<id>"], hint: "Ride price EGP 150"}]`
       (`hint` optional). Without it, the choice isn't shown and plans have no scopes.
     * `:scope_required` - `true` when every paid plan must have scopes (default `false`).
+    * `:plan_resets` - `false` when plans other than subscriptions only expire: their
+      counters are given once and the dashboard doesn't offer a reset (default `true`).
+    * `:unit_counter` - the counter one unit grants (e.g. `"rides"`). With `:scope_options`,
+      the dashboard gets a page to price one unit per place (`UdinBilling.UnitPrices`).
+    * `:unit_name` - the name of one unit in every locale, e.g.
+      `%{"en" => "Single ride", "ar" => "رحلة واحدة"}`. Required with `:unit_counter`.
     * `:locales` - languages of plan and feature texts, default locale first, e.g.
       `["en", "ar"]` (default `["en"]`). The default locale's text is required.
     * `:allow_sandbox` - accept store sandbox/test purchases (default `false`; set `true`
@@ -290,17 +296,58 @@ defmodule UdinBilling.Config do
     end
   end
 
+  @doc "True when plans other than subscriptions may reset their counters (`:plan_resets`)."
+  @spec plan_resets?() :: boolean()
+  def plan_resets? do
+    case get(:plan_resets, true) do
+      value when is_boolean(value) -> value
+      value -> invalid!(:plan_resets, value, "true or false")
+    end
+  end
+
+  @doc """
+  The counter one unit grants (`:unit_counter`), or nil when the app doesn't price units.
+  Raises unless it's a string.
+  """
+  @spec unit_counter() :: String.t() | nil
+  def unit_counter do
+    case get(:unit_counter, nil) do
+      nil -> nil
+      key when is_binary(key) and key != "" -> key
+      value -> invalid!(:unit_counter, value, "a counter key or nil")
+    end
+  end
+
+  @doc """
+  The name of one unit in every configured locale (`:unit_name`). Raises when a locale is
+  missing, so a hidden unit plan is never saved without a name.
+  """
+  @spec unit_name() :: %{String.t() => String.t()}
+  def unit_name do
+    names = get(:unit_name, %{})
+
+    if is_map(names) and Enum.all?(locales(), &(is_binary(names[&1]) and names[&1] != "")),
+      do: Map.take(names, locales()),
+      else: invalid!(:unit_name, names, "a name for each of #{inspect(locales())}")
+  end
+
+  @doc "True when the dashboard prices one unit per place (`:unit_counter` and `:scope_options`)."
+  @spec unit_prices?() :: boolean()
+  def unit_prices?, do: unit_counter() != nil and hook!(:scope_options) != nil
+
+  # Each option's scopes come back sorted and without repeats (Plan.normalize_scopes/1), so
+  # a place matches the plans saved for it whatever order the app lists its ids in.
   defp valid_scope_options!(options) when is_list(options) do
-    Enum.each(options, fn
-      %{label: label, scopes: [_ | _] = scopes} when is_binary(label) ->
+    Enum.map(options, fn
+      %{label: label, scopes: [_ | _] = scopes} = option when is_binary(label) ->
         unless Enum.all?(scopes, &is_binary/1),
           do: invalid!(:scope_options, options, "scopes as strings")
+
+        %{option | scopes: UdinBilling.Plan.normalize_scopes(scopes)}
 
       _option ->
         invalid!(:scope_options, options, "maps with a :label and a non-empty :scopes list")
     end)
-
-    options
   end
 
   defp valid_scope_options!(options),
