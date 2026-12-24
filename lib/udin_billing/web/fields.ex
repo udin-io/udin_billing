@@ -14,6 +14,14 @@ defmodule UdinBilling.Web.Fields do
 
   @type acc :: {map(), %{String.t() => String.t()}}
 
+  @doc """
+  A decimal as people write it: `150`, `99.5`, never `150.00` or `1.5E+2`. `""` for nil,
+  so it fits an empty input.
+  """
+  @spec decimal_text(Decimal.t() | nil) :: String.t()
+  def decimal_text(nil), do: ""
+  def decimal_text(value), do: value |> Decimal.normalize() |> Decimal.to_string(:normal)
+
   @doc "Languages shown as separate fields (`config :udin_billing, :locales`)."
   @spec locales() :: [String.t()]
   def locales, do: Config.locales()

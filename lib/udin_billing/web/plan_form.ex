@@ -211,6 +211,7 @@ defmodule UdinBilling.Web.PlanForm do
     plan
     |> from_plan(catalog)
     |> Map.merge(%{"code" => plan.code <> "-copy", "is_default" => "false"})
+    |> without_disabled_reset()
   end
 
   @doc """
@@ -228,16 +229,25 @@ defmodule UdinBilling.Web.PlanForm do
       "status" => "active",
       "product_ids" => Map.new(providers(), &{&1, ""})
     })
+    |> without_disabled_reset()
   end
+
+  # A new plan started from one that resets doesn't, where resets are turned off.
+  defp without_disabled_reset(params) do
+    if Config.plan_resets?(), do: params, else: Map.put(params, "cycle_mode", "none")
+  end
+
+  @doc """
+  True when the form offers a counter reset: always where the app allows them
+  (`Config.plan_resets?/0`), otherwise only for a plan opened with one, so it can be seen
+  and turned off.
+  """
+  @spec resets?(params()) :: boolean()
+  def resets?(params), do: Config.plan_resets?() or params["cycle_mode"] == "period"
 
   @doc "`\"basic\"` → `\"basic-v2\"`, `\"basic-v2\"` → `\"basic-v3\"`."
   @spec next_version_code(String.t()) :: String.t()
-  def next_version_code(code) do
-    case Regex.run(~r/\A(.*)-v(\d+)\z/, code) do
-      [_, base, n] -> "#{base}-v#{String.to_integer(n) + 1}"
-      nil -> code <> "-v2"
-    end
-  end
+  defdelegate next_version_code(code), to: Plan
 
   @doc """
   Merges submitted form params into `current` (so fields the browser didn't send, like an
@@ -313,11 +323,12 @@ defmodule UdinBilling.Web.PlanForm do
   end
 
   @doc """
-  The form value of a list of scopes: the ids joined by commas (`""` = anywhere). Scope ids
-  are the app's own ids (e.g. UUIDs), which never contain a comma.
+  The form value of a list of scopes: the ids sorted and joined by commas (`""` =
+  anywhere), the same for a place whatever order its ids come in. Scope ids are the app's
+  own ids (e.g. UUIDs), which never contain a comma.
   """
   @spec scopes_value([String.t()]) :: String.t()
-  def scopes_value(scopes), do: Enum.join(scopes, ",")
+  defdelegate scopes_value(scopes), to: UdinBilling.Plan, as: :place_key
 
   # The free plan is everyone's, so it's never limited to a place.
   defp scopes(:free, _value), do: []
@@ -393,11 +404,18 @@ defmodule UdinBilling.Web.PlanForm do
   @spec humanize(String.t()) :: String.t()
   def humanize(key), do: key |> String.replace("_", " ") |> String.capitalize()
 
+  @doc """
+  True when `feature` is the counter the app's bundles sell (`Config.unit_counter/0`,
+  e.g. rides). A plan always includes it, so the form doesn't offer leaving it out.
+  """
+  @spec sold_counter?(struct()) :: boolean()
+  def sold_counter?(feature), do: feature.key == Config.unit_counter()
+
   # -- feature params ---------------------------------------------------------
 
   defp feature_params(%{kind: :switch}, value), do: %{"on" => to_string(value == true)}
 
-  defp feature_params(%{kind: :counter}, value) do
+  defp feature_params(%{kind: :counter} = feature, value) do
     case value do
       "unlimited" ->
         %{"mode" => "unlimited", "limit" => ""}
@@ -406,7 +424,7 @@ defmodule UdinBilling.Web.PlanForm do
         %{"mode" => "limited", "limit" => to_string(count)}
 
       _ ->
-        %{"mode" => "off", "limit" => ""}
+        %{"mode" => if(sold_counter?(feature), do: "limited", else: "off"), "limit" => ""}
     end
   end
 
@@ -432,11 +450,14 @@ defmodule UdinBilling.Web.PlanForm do
   defp feature_value(%{kind: :counter}, %{"mode" => "limited", "limit" => limit}) do
     case integer(limit) do
       count when is_integer(count) and count > 0 -> {:ok, count}
-      _ -> {:error, dgettext("plan_form", "enter a whole number above 0")}
+      _ -> amount_needed()
     end
   end
 
-  defp feature_value(%{kind: :counter}, _params), do: {:ok, nil}
+  defp feature_value(%{kind: :counter} = feature, _params),
+    do: if(sold_counter?(feature), do: amount_needed(), else: {:ok, nil})
+
+  defp amount_needed, do: {:error, dgettext("plan_form", "enter a whole number above 0")}
 
   # -- periods ----------------------------------------------------------------
 

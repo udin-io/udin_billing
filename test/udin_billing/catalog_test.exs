@@ -1,7 +1,7 @@
 defmodule UdinBilling.CatalogTest do
   use UdinBilling.DataCase, async: false
 
-  alias UdinBilling.Catalog
+  alias UdinBilling.{Catalog, UnitPrices}
 
   require Ash.Query
 
@@ -57,6 +57,24 @@ defmodule UdinBilling.CatalogTest do
       assert plan_by_code("single-ride").scopes == []
     end
 
+    test "works with unit prices, whatever the order, and bundles off sale without one" do
+      enable_unit_prices()
+      admin = %{admin: true}
+      {:ok, _} = UnitPrices.set(["north", "north-back"], Decimal.new(50), admin)
+      {:ok, _} = UnitPrices.set(["south"], Decimal.new(40), admin)
+      # Codes that sort before the unit plans' own, so the file lists the bundles first.
+      plan_fixture(%{code: "a-north", scopes: ["north", "north-back"]})
+      off_sale = plan_fixture(%{code: "a-south-old", scopes: ["south"]})
+      {:ok, _} = UdinBilling.Admin.deactivate_plan(off_sale, admin)
+      {:ok, nil} = UnitPrices.set(["south"], nil, admin)
+      before = Catalog.export()
+
+      assert {:ok, _changes} = import!(export_and_reset())
+      assert Catalog.export() == before
+      assert UnitPrices.priced?(["north", "north-back"])
+      refute UnitPrices.priced?(["south"])
+    end
+
     test "the file is stable: the same setup always exports the same text" do
       plan_fixture(%{code: "weekly"})
       plan_fixture(%{code: "monthly", sort_order: 2})
@@ -73,6 +91,15 @@ defmodule UdinBilling.CatalogTest do
 
       assert %{errors: [], changes: changes} = Catalog.changes(catalog)
       assert Enum.all?(changes, &(&1.action == :unchanged))
+      assert Catalog.describe(Catalog.changes(catalog)) == []
+    end
+
+    test "scopes in another order, or repeated, are the same place" do
+      plan_fixture(%{code: "route-pack", scopes: ["a", "b"]})
+
+      map = Map.update!(Catalog.export(), "plans", fn [p] -> [%{p | "scopes" => ~w(b a b)}] end)
+      {:ok, catalog} = map |> Catalog.encode() |> Catalog.decode()
+
       assert Catalog.describe(Catalog.changes(catalog)) == []
     end
 
@@ -222,6 +249,81 @@ defmodule UdinBilling.CatalogTest do
       assert {:ok, _} = import!(json, deactivate_missing: true)
       assert plan_by_code("old-promo").status == :inactive
       assert plan_by_code("weekly").status == :active
+    end
+  end
+
+  describe "a bundle needs its place's unit price" do
+    setup do
+      enable_unit_prices()
+      {:ok, _} = UnitPrices.set(["south"], Decimal.new(40), %{admin: true})
+      plan_fixture(%{code: "south-pack", scopes: ["south"]})
+      :ok
+    end
+
+    # The current setup's file without its unit prices.
+    defp without_units(map) do
+      Map.update!(map, "plans", fn plans -> Enum.reject(plans, & &1["metadata"]["unit_for"]) end)
+    end
+
+    defp decode!(map) do
+      {:ok, catalog} = map |> Catalog.encode() |> Catalog.decode()
+      catalog
+    end
+
+    test "without one in the file or the database, the import is refused by name" do
+      catalog = Catalog.export() |> without_units() |> decode!()
+      export_and_reset()
+
+      assert %{errors: [error]} = Catalog.changes(catalog)
+      assert error =~ "plan south-pack"
+      assert {:error, [^error]} = Catalog.apply_catalog(catalog)
+      assert Ash.read!(Plan, authorize?: false) == []
+    end
+
+    test "one in the database is enough, unless the import takes it off sale" do
+      copy = fn [plan] -> [%{plan | "code" => "south-new"}] end
+      catalog = Catalog.export() |> without_units() |> Map.update!("plans", copy) |> decode!()
+
+      assert {:error, [error]} = Catalog.apply_catalog(catalog, deactivate_missing: true)
+      assert error =~ "plan south-new"
+      assert {:ok, _} = Catalog.apply_catalog(catalog)
+      assert plan_by_code("south-new").status == :active
+    end
+
+    test "a unit price the file has off sale doesn't count" do
+      off = fn plans ->
+        Enum.map(
+          plans,
+          &if(&1["metadata"]["unit_for"], do: %{&1 | "status" => "inactive"}, else: &1)
+        )
+      end
+
+      catalog = Catalog.export() |> Map.update!("plans", off) |> decode!()
+      export_and_reset()
+
+      assert {:error, [error]} = Catalog.apply_catalog(catalog)
+      assert error =~ "plan south-pack"
+    end
+
+    test "a bundle already on sale without one can still be edited, not moved or put on sale" do
+      {:ok, nil} = UnitPrices.set(["south"], nil, %{admin: true})
+
+      change = fn attrs ->
+        Catalog.export()
+        |> without_units()
+        |> Map.update!("plans", fn [plan] -> [Map.merge(plan, attrs)] end)
+        |> decode!()
+        |> Catalog.changes()
+        |> Map.fetch!(:errors)
+      end
+
+      assert change.(%{}) == []
+      assert change.(%{"price" => "99"}) == []
+      assert [_] = change.(%{"scopes" => ["east"]})
+
+      {:ok, _} = UdinBilling.Admin.deactivate_plan(plan_by_code("south-pack"), %{admin: true})
+      assert change.(%{}) == []
+      assert [_] = change.(%{"status" => "active"})
     end
   end
 

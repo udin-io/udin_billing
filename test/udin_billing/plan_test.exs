@@ -128,6 +128,28 @@ defmodule UdinBilling.PlanTest do
       end)
     end
 
+    test "with plan_resets off, a bundle's counters never reset, subscriptions' still do" do
+      monthly = %{cycle_unit: :month, cycle_count: 1}
+      older = plan_fixture(monthly)
+
+      with_env(:plan_resets, false, fn ->
+        assert {:error, error} = Ash.create(Plan, attrs(monthly), authorize?: false)
+        assert Exception.message(error) =~ "counter resets are disabled"
+        assert {:ok, _} = Ash.create(Plan, attrs(%{}), authorize?: false)
+
+        with_env(:modes, [:one_time, :recurring], fn ->
+          subscription = %{kind: :recurring, validity_unit: :month, validity_count: 1}
+
+          assert {:ok, %{cycle_unit: :month}} =
+                   Ash.create(Plan, attrs(subscription), authorize?: false)
+        end)
+
+        # Saved before the setting: it can still be renamed.
+        assert {:ok, _} =
+                 Ash.update(older, %{name: %{"en" => "New", "ar" => "جديد"}}, authorize?: false)
+      end)
+    end
+
     test "plan kinds must be enabled; a plan of a disabled kind can still be deactivated" do
       plan = plan_fixture()
 

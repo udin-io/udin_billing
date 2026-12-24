@@ -413,7 +413,9 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     defp load(socket) do
       actor = socket.assigns.ub_actor
       {:ok, catalog} = Admin.list_features(actor)
+      # Unit plans have their own page (UdinBilling.Web.UnitPricesLive).
       {:ok, plans} = Admin.list_plans(actor)
+      plans = Enum.reject(plans, &UdinBilling.UnitPrices.unit_plan?/1)
 
       socket
       |> assign(:catalog, catalog)

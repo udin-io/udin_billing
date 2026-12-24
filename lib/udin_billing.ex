@@ -40,6 +40,12 @@ defmodule UdinBilling do
   @doc "See `UdinBilling.Quotas.balance/3`."
   defdelegate balance(user_id, key, opts \\ []), to: Quotas
 
+  @doc "See `UdinBilling.UnitPrices.current/1`: the single unit sold at `scope`'s place."
+  defdelegate unit_plan(scope), to: UdinBilling.UnitPrices, as: :current
+
+  @doc "See `UdinBilling.ScopeUse.find/2`: ask it before deleting a record plans are limited to."
+  defdelegate scope_use(scopes, key), to: UdinBilling.ScopeUse, as: :find
+
   @doc "See `UdinBilling.Quotas.by_source/3`."
   defdelegate by_source(user_id, key, opts \\ []), to: Quotas
 

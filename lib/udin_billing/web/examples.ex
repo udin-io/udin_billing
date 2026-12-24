@@ -78,7 +78,8 @@ defmodule UdinBilling.Web.Examples do
 
   defp first_paid_plan do
     Plan
-    |> Ash.Query.filter(kind != :free)
+    # Listed plans only: unit plans (UdinBilling.UnitPrices) aren't what admins design.
+    |> Ash.Query.filter(kind != :free and listed == true)
     |> Ash.Query.sort(sort_order: :asc, inserted_at: :asc)
     |> Ash.Query.limit(1)
     |> Ash.read_one!(authorize?: false)

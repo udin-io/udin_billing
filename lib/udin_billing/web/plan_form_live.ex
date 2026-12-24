@@ -30,7 +30,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     import UdinBilling.Web.Components
 
     alias UdinBilling.{Admin, Config, Plan}
-    alias UdinBilling.Web.{PlanForm, Text}
+    alias UdinBilling.Web.{Fields, PlanForm, Text}
 
     @impl true
     def mount(_params, _session, socket), do: {:ok, socket}
@@ -56,11 +56,14 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
            |> assign(locales: Config.locales(), preview_locale: Config.default_locale())
            |> assign(
              scope_options: Config.scope_options(),
+             unit_prices:
+               if(Config.unit_prices?(), do: UdinBilling.UnitPrices.prices(), else: %{}),
              scope_required: Config.scope_required?()
            )
            |> assign(page_title: title(mode))
            # From the plan as opened, not each change: picking a choice mustn't take the
-           # select away while the admin may still want the other one.
+           # field away while the admin may still want the other one.
+           |> assign(:resets?, PlanForm.resets?(form_params))
            |> assign(
              :sold_through_options,
              PlanForm.sold_through_options(form_params["sold_through"])
@@ -468,6 +471,21 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
                 error={@shown["scopes"]}
                 hint={scope_hint(@scope_options, @params["scopes"])}
               />
+              <p
+                :if={unpriced?(@params["scopes"], @unit_prices)}
+                class="ub-missing"
+                id="plan-unit-price-missing"
+              >
+                {dgettext("plan_form", "This place has no unit price yet.")}
+                <.link navigate={href(@ub_lang, @ub_base, "/unit-prices")}>
+                  {dgettext("plan_form", "Set it on the unit prices page.")}
+                </.link>
+              </p>
+              <.plan_saving
+                sum={saving(@unit_prices[@params["scopes"]], @attrs)}
+                price={@attrs[:price]}
+                currency={@attrs[:currency]}
+              />
             </.fieldset>
 
             <.period
@@ -492,6 +510,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
             />
 
             <.period
+              :if={@resets?}
               name="cycle"
               title={dgettext("plan_form", "Counter reset")}
               hint={reset_hint(@catalog)}
@@ -765,7 +784,11 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     end
 
     defp feature_row(%{feature: %{kind: :counter}} = assigns) do
-      assigns = assign(assigns, :name, feature_name(assigns.feature))
+      assigns =
+        assign(assigns,
+          name: feature_name(assigns.feature),
+          sold?: PlanForm.sold_counter?(assigns.feature)
+        )
 
       ~H"""
       <div class="ub-feature-row" id={"feature-#{@feature.key}"}>
@@ -778,13 +801,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
               aria-label={dgettext("plan_form", "%{feature} amount", feature: @name)}
             >
               <label
-                :for={
-                  {label, value} <- [
-                    {gettext("Not included"), "off"},
-                    {dgettext("plan_form", "Limited"), "limited"},
-                    {gettext("Unlimited"), "unlimited"}
-                  ]
-                }
+                :for={{label, value} <- counter_modes(@sold?)}
                 for={"plan-feature-#{@feature.key}-#{value}"}
               >
                 <input
@@ -819,16 +836,29 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
             />
           </div>
           <p class="ub-hint">
-            {dgettext(
-              "plan_form",
-              "Not included, a set number of units, or unlimited. Limited needs a whole number above 0."
-            )}
+            {unless @sold?,
+              do:
+                dgettext(
+                  "plan_form",
+                  "Not included, a set number of units, or unlimited. Limited needs a whole number above 0."
+                )}
             {dgettext("plan_form", "For example: %{amount} %{feature}", amount: @amount, feature: @name)}
           </p>
           <p :if={@error} class="ub-error" role="alert">{@error}</p>
         </div>
       </div>
       """
+    end
+
+    # The counter bundles sell can't be left out (`PlanForm.sold_counter?/1`).
+    defp counter_modes(true), do: counter_modes(false) |> List.keydelete("off", 1)
+
+    defp counter_modes(false) do
+      [
+        {gettext("Not included"), "off"},
+        {dgettext("plan_form", "Limited"), "limited"},
+        {gettext("Unlimited"), "unlimited"}
+      ]
     end
 
     attr :feature, :map, required: true
@@ -926,7 +956,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     # -- state --------------------------------------------------------------------
 
-    # Modes: :create, {:edit, plan}, {:replace, old_plan} (a new version of a sold plan).
+    # Modes: :create, {:copy, plan} (a new plan started from another), {:edit, plan},
+    # {:replace, old_plan} (a new version of a sold plan).
     defp start(:new, %{"copy" => id, "replace" => "true"}, catalog, actor) do
       with {:ok, plan} <- Admin.get_plan(id, actor),
            do: {:ok, {:replace, plan}, PlanForm.new_version_of(plan, catalog)}
@@ -934,7 +965,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     defp start(:new, %{"copy" => id}, catalog, actor) do
       with {:ok, plan} <- Admin.get_plan(id, actor),
-           do: {:ok, :create, PlanForm.copy_of(plan, catalog)}
+           do: {:ok, {:copy, plan}, PlanForm.copy_of(plan, catalog)}
     end
 
     defp start(:new, _params, catalog, _actor),
@@ -959,7 +990,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     defp title({:replace, plan}),
       do: dgettext("plan_form", "New version of %{code}", code: plan.code)
 
-    defp title(:create), do: dgettext("plan_form", "New plan")
+    defp title(_new), do: dgettext("plan_form", "New plan")
 
     # Where saving (or a missing plan) sends the admin: the plan list, in their language.
     defp dashboard_home(socket), do: href(socket.assigns.ub_lang, socket.assigns.ub_base, "")
@@ -989,6 +1020,9 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     defp localize_message("fill every language or leave all empty"),
       do: dgettext("plan_form", "fill every language or leave all empty")
 
+    defp localize_message("set the unit price of this place first"),
+      do: dgettext("plan_form", "set the unit price of this place first")
+
     defp localize_message("choose where it can be used"),
       do: dgettext("plan_form", "choose where it can be used")
 
@@ -1015,6 +1049,80 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       end)
     end
 
+    # What the plan's units cost one by one at the place's unit price, and what buyers save.
+    # Nil until the place is priced and the plan grants a number of the unit's counter.
+    defp saving(nil, _attrs), do: nil
+
+    defp saving(unit_price, attrs) do
+      case Map.get(attrs[:features] || %{}, Config.unit_counter()) do
+        units when is_integer(units) and units > 0 ->
+          full = Decimal.mult(unit_price, units)
+
+          Map.merge(
+            %{units: units, unit_price: unit_price, full: full},
+            saved(attrs[:price], full)
+          )
+
+        _not_a_number ->
+          nil
+      end
+    end
+
+    # Rounded down, so the editor never promises more than buyers really save.
+    defp saved(%Decimal{} = price, full) do
+      if Decimal.lt?(price, full) do
+        amount = Decimal.sub(full, price)
+
+        percent =
+          amount
+          |> Decimal.mult(100)
+          |> Decimal.div(full)
+          |> Decimal.round(0, :floor)
+          |> Decimal.to_integer()
+
+        %{saved: amount, percent: percent}
+      else
+        %{saved: nil, percent: 0}
+      end
+    end
+
+    defp saved(_price, _full), do: %{saved: nil, percent: 0}
+
+    attr :sum, :map, required: true, doc: "From `saving/2`, nil shows nothing"
+    attr :price, :any, required: true, doc: "The plan's price, nil until it's a valid one"
+    attr :currency, :string, default: nil
+
+    # The sum an admin does to pick a bundle's price, laid out like a receipt.
+    defp plan_saving(assigns) do
+      ~H"""
+      <dl :if={@sum} class="ub-sum" id="plan-saving">
+        <div>
+          <dt>
+            {dgettext("plan_form", "Full price")}
+            <span><bdi>{@sum.units} × {Fields.decimal_text(@sum.unit_price)}</bdi></span>
+          </dt>
+          <dd><bdi>{Fields.decimal_text(@sum.full)} {@currency}</bdi></dd>
+        </div>
+        <div :if={@price}>
+          <dt>{dgettext("plan_form", "This plan")}</dt>
+          <dd><bdi>{Fields.decimal_text(@price)} {@currency}</bdi></dd>
+        </div>
+        <div :if={@price} class={["ub-sum-total", @sum.saved && "is-saving"]}>
+          <dt>{dgettext("plan_form", "Buyers save")}</dt>
+          <dd :if={@sum.saved}>
+            <bdi>{Fields.decimal_text(@sum.saved)} {@currency} ({@sum.percent}%)</bdi>
+          </dd>
+          <dd :if={is_nil(@sum.saved)} class="ub-missing">{dgettext("plan_form", "Nothing")}</dd>
+        </div>
+      </dl>
+      """
+    end
+
+    defp unpriced?(current, unit_prices),
+      do:
+        Config.unit_prices?() and current not in [nil, ""] and
+          not Map.has_key?(unit_prices, current)
+
     # Errors with no input of their own (e.g. a database rule), shown above the form.
     defp unplaced(errors) do
       errors
@@ -1032,16 +1140,24 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
            do: {:ok, dgettext("plan_form", "Saved %{code}.", code: plan.code)}
     end
 
+    # The form doesn't show whether a plan is listed: a hidden plan's copy is hidden too.
+    defp persist({:copy, plan}, attrs, actor),
+      do: persist(:create, Map.put(attrs, :listed, plan.listed), actor)
+
     # Editing keeps what the form doesn't show (`PlanForm.keep_hidden/2`).
     defp persist({:edit, plan}, attrs, actor) do
       with {:ok, plan} <- Admin.update_plan(plan, PlanForm.keep_hidden(attrs, plan), actor),
            do: {:ok, dgettext("plan_form", "Saved %{code}.", code: plan.code)}
     end
 
-    # A new version keeps the old plan's hidden metadata, but never its product ids: those
+    # A new version keeps what the form doesn't show: the old plan's extra metadata, and
+    # whether it's listed (a hidden plan must not go public). Never its product ids: those
     # stay with the old plan, whose subscribers keep renewing it.
     defp persist({:replace, old}, attrs, actor) do
-      attrs = Map.update(attrs, :metadata, old.metadata, &Map.merge(old.metadata || %{}, &1))
+      attrs =
+        attrs
+        |> Map.update(:metadata, old.metadata, &Map.merge(old.metadata || %{}, &1))
+        |> Map.put(:listed, old.listed)
 
       with {:ok, %{new: new}} <- Admin.replace_plan(old, attrs, actor) do
         {:ok,
