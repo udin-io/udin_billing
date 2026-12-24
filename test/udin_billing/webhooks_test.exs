@@ -331,6 +331,14 @@ defmodule UdinBilling.WebhooksTest do
       assert UdinBilling.Checkout.url(purchase) == url
       assert {:error, :unknown_provider} = UdinBilling.checkout(user.id, plan.id, "stripe")
     end
+
+    test "keeps the app's metadata on the purchase", %{user: user, plan: plan} do
+      assert {:ok, %{purchase: purchase}} =
+               UdinBilling.checkout(user.id, plan.id, "fake", %{metadata: %{"ride_id" => "r-1"}})
+
+      assert purchase.metadata["ride_id"] == "r-1"
+      assert purchase.metadata["checkout_url"]
+    end
   end
 
   test "messages belong to the name the app registered the provider under" do

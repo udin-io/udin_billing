@@ -40,6 +40,9 @@ defmodule UdinBilling do
   @doc "See `UdinBilling.Quotas.balance/3`."
   defdelegate balance(user_id, key, opts \\ []), to: Quotas
 
+  @doc "See `UdinBilling.Quotas.by_source/3`."
+  defdelegate by_source(user_id, key, opts \\ []), to: Quotas
+
   @doc "See `UdinBilling.Quotas.reserve/3`."
   defdelegate reserve(user_id, key, opts), to: Quotas
 
@@ -72,6 +75,9 @@ defmodule UdinBilling do
 
   @doc "See `UdinBilling.Purchases.refund/2`."
   defdelegate refund(purchase_id, reason), to: Purchases
+
+  @doc "See `UdinBilling.Purchases.require_refund/2`."
+  defdelegate require_refund(purchase_id, reason), to: Purchases
 
   @doc "See `UdinBilling.Subscriptions.sync_customer/3`: after a purchase, and for restore."
   defdelegate sync_customer(provider, user_id, opts \\ []), to: Subscriptions

@@ -74,6 +74,7 @@ defmodule UdinBilling.Subscription do
         :access_ends_at,
         :refunded_at,
         :features,
+        :scopes,
         :validity_unit,
         :validity_count,
         :cycle_unit,
@@ -94,6 +95,7 @@ defmodule UdinBilling.Subscription do
         :access_ends_at,
         :refunded_at,
         :features,
+        :scopes,
         :validity_unit,
         :validity_count,
         :cycle_unit,
@@ -165,6 +167,12 @@ defmodule UdinBilling.Subscription do
     attribute :grace_ends_at, AshPostgres.TimestamptzUsec, public?: true
     attribute :access_ends_at, AshPostgres.TimestamptzUsec, allow_nil?: false, public?: true
     attribute :refunded_at, AshPostgres.TimestamptzUsec, public?: true
+
+    attribute :scopes, {:array, :string},
+      allow_nil?: false,
+      default: [],
+      public?: true,
+      description: "Copied from the plan: where its units can be spent (empty = anywhere)"
 
     attribute :features, :map, allow_nil?: false, default: %{}, public?: true
     attribute :validity_unit, :atom, constraints: [one_of: @units], public?: true

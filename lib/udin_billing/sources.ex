@@ -30,7 +30,8 @@ defmodule UdinBilling.Sources do
       :cycle_unit,
       :cycle_count,
       :ends_at,
-      :cycle_ends_at
+      :cycle_ends_at,
+      scopes: []
     ]
 
     @type t :: %__MODULE__{
@@ -40,6 +41,7 @@ defmodule UdinBilling.Sources do
             purchase_id: Ecto.UUID.t() | nil,
             subscription_id: Ecto.UUID.t() | nil,
             features: map(),
+            scopes: [String.t()],
             anchor: DateTime.t(),
             cycle_unit: atom() | nil,
             cycle_count: pos_integer() | nil,
@@ -129,6 +131,7 @@ defmodule UdinBilling.Sources do
             kind: :default,
             plan_id: plan.id,
             features: plan.features,
+            scopes: plan.scopes,
             anchor: anchor,
             cycle_unit: plan.cycle_unit,
             cycle_count: plan.cycle_count,
@@ -202,6 +205,7 @@ defmodule UdinBilling.Sources do
         plan_id: purchase.plan_id,
         purchase_id: purchase.id,
         features: purchase.features,
+        scopes: purchase.scopes,
         anchor: purchase.paid_at,
         cycle_unit: purchase.cycle_unit,
         cycle_count: purchase.cycle_count,
@@ -227,6 +231,7 @@ defmodule UdinBilling.Sources do
       plan_id: subscription.plan_id,
       subscription_id: subscription.id,
       features: subscription.features,
+      scopes: subscription.scopes,
       anchor: subscription.period_starts_at,
       cycle_unit: subscription.cycle_unit,
       cycle_count: subscription.cycle_count,

@@ -106,6 +106,17 @@ defmodule UdinBilling.Purchases do
   def refund(purchase_id, reason),
     do: change_status([Purchase, Grant], purchase_id, &apply_refund(&1, reason))
 
+  @doc """
+  Keeps a paid purchase for refund when the app can't deliver what was bought (e.g. the
+  seat paid for was taken before the payment arrived): its status becomes
+  `:refund_required` with `reason` for admins, and its unused units are withdrawn (units
+  already used stay used). An admin then refunds the money with the provider and records
+  it with `refund/2`. Repeats are no-ops; only paid purchases are accepted.
+  """
+  @spec require_refund(Ecto.UUID.t(), String.t()) :: {:ok, struct()} | {:error, term()}
+  def require_refund(purchase_id, reason),
+    do: change_status([Purchase, Grant], purchase_id, &apply_require_refund(&1, reason))
+
   @doc "Refunds the purchase a provider knows as `provider_ref`. Unknown refs are rejected."
   @spec refund_by_ref(String.t(), String.t(), String.t()) :: {:ok, struct()} | {:error, term()}
   def refund_by_ref(provider, provider_ref, reason) do
@@ -369,7 +380,9 @@ defmodule UdinBilling.Purchases do
 
     attrs =
       purchase
-      |> Map.take([:user_id, :plan_id, :provider, :amount, :currency, :features] ++ @term_fields)
+      |> Map.take(
+        [:user_id, :plan_id, :provider, :amount, :currency, :features, :scopes] ++ @term_fields
+      )
       |> Map.merge(%{
         payment_ref: payment.payment_ref,
         paid_at: Map.get(payment, :paid_at) || DateTime.utc_now(),
@@ -403,6 +416,19 @@ defmodule UdinBilling.Purchases do
   end
 
   defp apply_refund(%Purchase{status: status}, _reason),
+    do: {:rejected, {:purchase_not_refundable, status}}
+
+  defp apply_require_refund(%Purchase{status: :refund_required} = purchase, _reason),
+    do: {:ok, purchase}
+
+  defp apply_require_refund(%Purchase{status: :paid} = purchase, reason) do
+    with {:ok, kept} <- update(purchase, :require_refund, %{failure_reason: reason}),
+         :ok <- UdinBilling.Lots.revoke(purchase_id: purchase.id) do
+      {:ok, kept}
+    end
+  end
+
+  defp apply_require_refund(%Purchase{status: status}, _reason),
     do: {:rejected, {:purchase_not_refundable, status}}
 
   # Locks the purchase, applies `fun` and announces the new status once committed. A call

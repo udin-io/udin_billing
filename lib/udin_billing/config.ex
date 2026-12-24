@@ -41,6 +41,11 @@ defmodule UdinBilling.Config do
       it shows; returns `%{user_id => "+201001234567 · Ahmed"}`. Payments shows the label
       in place of the id, and the Users page shows it above the found user. Without it, ids
       are shown.
+    * `:scope_options` - `{module, function}` returning where plans can be limited to, for
+      the dashboard's "Where it can be used" choice:
+      `[%{label: "Dokki ⇄ Nasr City", scopes: ["<id>", "<id>"], hint: "Ride price EGP 150"}]`
+      (`hint` optional). Without it, the choice isn't shown and plans have no scopes.
+    * `:scope_required` - `true` when every paid plan must have scopes (default `false`).
     * `:locales` - languages of plan and feature texts, default locale first, e.g.
       `["en", "ar"]` (default `["en"]`). The default locale's text is required.
     * `:allow_sandbox` - accept store sandbox/test purchases (default `false`; set `true`
@@ -256,6 +261,50 @@ defmodule UdinBilling.Config do
   """
   @spec user_labels() :: {module(), atom()} | nil
   def user_labels, do: hook!(:user_labels)
+
+  @typedoc "One choice of where a plan can be used, see `scope_options/0`."
+  @type scope_option :: %{
+          required(:label) => String.t(),
+          required(:scopes) => [String.t()],
+          optional(:hint) => String.t() | nil
+        }
+
+  @doc """
+  The places plans can be limited to, from the app's `:scope_options` hook, or `[]` when
+  the app has none. Raises when the hook returns anything but a list of options.
+  """
+  @spec scope_options() :: [scope_option()]
+  def scope_options do
+    case hook!(:scope_options) do
+      nil -> []
+      {module, function} -> module |> apply(function, []) |> valid_scope_options!()
+    end
+  end
+
+  @doc "True when every paid plan must have scopes (`:scope_required`, default false)."
+  @spec scope_required?() :: boolean()
+  def scope_required? do
+    case get(:scope_required, false) do
+      value when is_boolean(value) -> value
+      value -> invalid!(:scope_required, value, "true or false")
+    end
+  end
+
+  defp valid_scope_options!(options) when is_list(options) do
+    Enum.each(options, fn
+      %{label: label, scopes: [_ | _] = scopes} when is_binary(label) ->
+        unless Enum.all?(scopes, &is_binary/1),
+          do: invalid!(:scope_options, options, "scopes as strings")
+
+      _option ->
+        invalid!(:scope_options, options, "maps with a :label and a non-empty :scopes list")
+    end)
+
+    options
+  end
+
+  defp valid_scope_options!(options),
+    do: invalid!(:scope_options, options, "a list of options")
 
   defp get(key, default), do: Application.get_env(:udin_billing, key, default)
 

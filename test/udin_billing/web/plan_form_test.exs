@@ -23,6 +23,31 @@ defmodule UdinBilling.Web.PlanFormTest do
     |> PlanForm.merge(overrides)
   end
 
+  describe "scopes" do
+    test "the chosen place becomes the plan's scopes", %{catalog: catalog} do
+      params = valid_params(catalog, %{"kind" => "one_time", "scopes" => "north,north-back"})
+
+      assert {:ok, %{scopes: ["north", "north-back"]}} = PlanForm.to_attrs(params, catalog)
+    end
+
+    test "none chosen means anywhere", %{catalog: catalog} do
+      assert {:ok, %{scopes: []}} = PlanForm.to_attrs(valid_params(catalog), catalog)
+    end
+
+    test "the free plan is never limited", %{catalog: catalog} do
+      params = valid_params(catalog, %{"kind" => "free", "price" => "0", "scopes" => "north"})
+
+      assert {:ok, %{scopes: []}} = PlanForm.to_attrs(params, catalog)
+    end
+
+    test "an opened plan's scopes are its form value", %{catalog: catalog} do
+      plan = plan_fixture(%{scopes: ["north", "north-back"]})
+
+      assert PlanForm.from_plan(plan, catalog)["scopes"] == "north,north-back"
+      assert PlanForm.from_plan(nil, catalog)["scopes"] == ""
+    end
+  end
+
   test "a new form has a field for every language, provider and feature", %{catalog: catalog} do
     params = PlanForm.from_plan(nil, catalog)
 

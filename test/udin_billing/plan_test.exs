@@ -104,6 +104,30 @@ defmodule UdinBilling.PlanTest do
   end
 
   describe "rules" do
+    test "with scope_required, a paid plan must say where it can be used" do
+      with_env(:scope_required, true, fn ->
+        assert {:error, error} = Ash.create(Plan, attrs(%{}), authorize?: false)
+        assert Exception.message(error) =~ "where it can be used"
+
+        assert {:ok, _} = Ash.create(Plan, attrs(%{scopes: ["route-a"]}), authorize?: false)
+
+        assert {:ok, _} =
+                 Ash.create(Plan, attrs(%{kind: :free, price: Decimal.new(0)}), authorize?: false)
+      end)
+    end
+
+    test "with scope_required, an older plan without scopes can still be renamed" do
+      plan = plan_fixture()
+      scoped = plan_fixture(%{scopes: ["route-a"]})
+
+      with_env(:scope_required, true, fn ->
+        assert {:ok, _} =
+                 Ash.update(plan, %{name: %{"en" => "New", "ar" => "جديد"}}, authorize?: false)
+
+        assert {:error, _} = Ash.update(scoped, %{scopes: []}, authorize?: false)
+      end)
+    end
+
     test "plan kinds must be enabled; a plan of a disabled kind can still be deactivated" do
       plan = plan_fixture()
 

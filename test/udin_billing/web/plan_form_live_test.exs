@@ -655,6 +655,93 @@ defmodule UdinBilling.Web.PlanFormLiveTest do
     end
   end
 
+  describe "where it can be used" do
+    setup do
+      previous = Application.fetch_env(:udin_billing, :scope_options)
+      Application.put_env(:udin_billing, :scope_options, {UdinBilling.Test.ScopeOptions, :places})
+
+      on_exit(fn ->
+        case previous do
+          {:ok, value} -> Application.put_env(:udin_billing, :scope_options, value)
+          :error -> Application.delete_env(:udin_billing, :scope_options)
+        end
+      end)
+    end
+
+    test "offers the app's places, and saves the chosen one", %{conn: conn} do
+      {:ok, view, html} = live(conn, "/admin/billing/plans/new")
+
+      assert html =~ "Where it can be used"
+      assert html =~ "North line" and html =~ "South line" and html =~ "Anywhere"
+
+      view
+      |> form("#plan-form", plan: %{features: %{rides: %{mode: "limited"}}})
+      |> render_change()
+
+      view
+      |> form("#plan-form",
+        plan: %{
+          code: "north-pack",
+          name: %{en: "North pack", ar: "باقة الشمال"},
+          price: "500",
+          scopes: "north,north-back",
+          features: %{rides: %{mode: "limited", limit: "5"}}
+        }
+      )
+      |> render_submit()
+
+      assert plan_by_code("north-pack").scopes == ["north", "north-back"]
+    end
+
+    test "shows the chosen place's hint", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/billing/plans/new")
+
+      html = view |> form("#plan-form", plan: %{scopes: "north,north-back"}) |> render_change()
+
+      assert html =~ "One unit costs 150"
+    end
+
+    test "editing shows the plan's place chosen, even one no longer offered", %{conn: conn} do
+      plan = plan_fixture(%{scopes: ["east"]})
+
+      {:ok, _view, html} = live(conn, "/admin/billing/plans/#{plan.id}/edit")
+
+      assert html =~ ~s(value="east" selected)
+    end
+
+    test "when every plan needs a place, Anywhere isn't offered and none is refused",
+         %{conn: conn} do
+      with_env(:scope_required, true, fn ->
+        {:ok, view, html} = live(conn, "/admin/billing/plans/new")
+        refute html =~ "Anywhere"
+
+        html =
+          view
+          |> form("#plan-form",
+            plan: %{code: "x-pack", name: %{en: "X", ar: "س"}, price: "100", scopes: ""}
+          )
+          |> render_submit()
+
+        assert html =~ "choose where it can be used"
+        refute plan_by_code("x-pack")
+      end)
+    end
+
+    test "the free plan has no place", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/billing/plans/new")
+
+      html = view |> form("#plan-form", plan: %{kind: "free"}) |> render_change()
+
+      refute html =~ "Where it can be used"
+    end
+  end
+
+  test "without the app's places, the editor has no place choice", %{conn: conn} do
+    {:ok, _view, html} = live(conn, "/admin/billing/plans/new")
+
+    refute html =~ "Where it can be used"
+  end
+
   test "the editor asks for product ids only of store providers, never Paymob's", %{conn: conn} do
     {:ok, view, _html} = live(conn, "/admin/billing/plans/new")
 

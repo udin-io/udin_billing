@@ -26,7 +26,8 @@ defmodule UdinBilling.PlanVersionsTest do
             %{currency: "USD"},
             %{validity_count: 2},
             %{cycle_unit: :day, cycle_count: 1},
-            %{features: %{"rides" => 12}}
+            %{features: %{"rides" => 12}},
+            %{scopes: ["route-b"]}
           ] do
         assert {:error, error} = update(plan, attrs), inspect(attrs)
         assert Exception.message(error) =~ "create a new version"

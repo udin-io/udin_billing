@@ -13,6 +13,8 @@ defmodule UdinBilling.Grant do
     * `source_key` - which source and cycle created it, e.g. `"purchase:<id>:0"`. Unique
       per user and feature, so concurrent requests create a lot once.
     * `revoked_at` - set when the source's access is withdrawn (refund, plan change).
+    * `scopes` - copied from the source's terms: where the units can be spent (empty =
+      anywhere). See `:spendable`.
 
   A database check keeps `remaining >= 0` even if application code were wrong.
   Lots are created by `UdinBilling.Quotas` when needed, never by hand.
@@ -73,6 +75,7 @@ defmodule UdinBilling.Grant do
         :subscription_id,
         :feature_key,
         :source_key,
+        :scopes,
         :amount,
         :remaining,
         :starts_at,
@@ -108,17 +111,25 @@ defmodule UdinBilling.Grant do
       description """
       Lots a user can spend at `at`, soonest-expiring first. Without `feature_key`, lots of
       every feature (for whole-account balances).
+
+      Scopes: lots without scopes can always be spent. A scoped lot only when `scope` is
+      one of its scopes, so a spend that names no scope never takes scoped units.
+      `any_scope: true` reads every lot (what the user owns in total).
       """
 
       argument :user_id, :uuid, allow_nil?: false
       argument :feature_key, :string
       argument :at, AshPostgres.TimestamptzUsec, allow_nil?: false
+      argument :scope, :string
+      argument :any_scope, :boolean, allow_nil?: false, default: false
 
       filter expr(
                user_id == ^arg(:user_id) and
                  (is_nil(^arg(:feature_key)) or feature_key == ^arg(:feature_key)) and
                  is_nil(revoked_at) and starts_at <= ^arg(:at) and
-                 (is_nil(expires_at) or expires_at > ^arg(:at))
+                 (is_nil(expires_at) or expires_at > ^arg(:at)) and
+                 (^arg(:any_scope) or fragment("cardinality(?) = 0", scopes) or
+                    (not is_nil(^arg(:scope)) and fragment("? = ANY(?)", ^arg(:scope), scopes)))
              )
 
       prepare build(sort: [expires_at: :asc_nils_last, inserted_at: :asc])
@@ -149,6 +160,12 @@ defmodule UdinBilling.Grant do
     attribute :starts_at, AshPostgres.TimestamptzUsec, allow_nil?: false, public?: true
     attribute :expires_at, AshPostgres.TimestamptzUsec, public?: true
     attribute :revoked_at, AshPostgres.TimestamptzUsec, public?: true
+
+    attribute :scopes, {:array, :string},
+      allow_nil?: false,
+      default: [],
+      public?: true,
+      description: "Where the units can be spent (empty = anywhere), from the source's terms"
 
     timestamps(public?: true, type: AshPostgres.TimestamptzUsec)
   end
