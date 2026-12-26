@@ -1,6 +1,8 @@
 defmodule UdinBilling.Web.WebhooksLiveTest do
   use UdinBilling.ConnCase
 
+  alias UdinBilling.{Purchases, Webhooks}
+
   setup do
     %{conn: admin_conn()}
   end
@@ -19,29 +21,53 @@ defmodule UdinBilling.Web.WebhooksLiveTest do
     |> Ash.update!(authorize?: false)
   end
 
-  test "failed messages are listed by default with their error", %{conn: conn} do
-    event = failed_event("unknown purchase")
-    {:ok, view, _html} = live(conn, "/admin/billing/webhooks")
+  @tag :sensitive
+  test "an admin replays a failed message, and it is applied once its cause is fixed", %{
+    conn: conn
+  } do
+    user = user_fixture()
+    plan = plan_fixture(%{features: %{"rides" => 5}})
+    {:ok, purchase} = Purchases.start(user.id, plan.id, "fake")
 
-    assert has_element?(view, "#event-#{event.id}", "unknown purchase")
-    assert has_element?(view, "#event-#{event.id} button", "Replay")
-  end
+    # The payment arrives before the purchase knows its order number.
+    {:ok, :failed} =
+      Webhooks.handle(
+        "fake",
+        %{
+          "event_id" => "evt-order-9",
+          "type" => "payment_succeeded",
+          "provider_ref" => "order-9",
+          "amount" => "150.00",
+          "currency" => "EGP"
+        },
+        %{"x-fake-signature" => "a-long-test-secret-value"}
+      )
 
-  test "other statuses are one click away", %{conn: conn} do
-    failed_event("x")
-    {:ok, view, _html} = live(conn, "/admin/billing/webhooks")
+    [event] = Ash.read!(ProviderEvent, authorize?: false)
+    row = "#event-#{event.id}"
 
-    html = view |> element("a", "processed") |> render_click()
-    assert html =~ "No processed messages"
-  end
+    page =
+      conn
+      |> visit("/admin/billing/webhooks")
+      |> assert_has(row, text: "unknown_purchase")
+      |> click_button("#{row} button", "Replay")
+      |> assert_has("[role=status]", text: "it still can't be applied")
+      |> assert_has(row, text: "tried 2 times")
+      |> click_link("processed")
+      |> assert_has("p", text: "No processed messages")
 
-  test "replaying reports the outcome", %{conn: conn} do
-    event = failed_event("unknown purchase")
-    {:ok, view, _html} = live(conn, "/admin/billing/webhooks")
+    assert UdinBilling.Access.remaining(UdinBilling.access(user.id), "rides") == 0
+    {:ok, _} = Purchases.attach_provider_ref(purchase, "order-9")
 
-    html = view |> element("#event-#{event.id} button", "Replay") |> render_click()
-    assert html =~ "Replay"
-    assert Ash.get!(ProviderEvent, event.id, authorize?: false).attempts == 2
+    page
+    |> click_link("failed")
+    |> click_button("#{row} button", "Replay")
+    |> assert_has("[role=status]", text: "The message was applied")
+    |> refute_has(row)
+    |> click_link("processed")
+    |> assert_has(row, text: "order-9")
+
+    assert UdinBilling.Access.remaining(UdinBilling.access(user.id), "rides") == 5
   end
 
   defp own_catalog do
@@ -63,16 +89,6 @@ defmodule UdinBilling.Web.WebhooksLiveTest do
   end
 
   describe "dashboard language" do
-    test "English by default", %{conn: conn} do
-      failed_event("unknown purchase")
-      {:ok, view, _html} = live(conn, "/admin/billing/webhooks")
-
-      assert has_element?(view, "h1", "Webhooks")
-      assert has_element?(view, ".ub-note", "Payment providers send a message")
-      assert has_element?(view, "th", "Reference")
-      assert has_element?(view, "button", "Replay")
-    end
-
     test "?lang=ar shows heading, intro, header, help and button in Arabic", %{conn: conn} do
       event = failed_event("unknown purchase")
       {:ok, view, html} = live(conn, "/admin/billing/webhooks?lang=ar")

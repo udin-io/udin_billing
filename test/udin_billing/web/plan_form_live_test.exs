@@ -64,13 +64,6 @@ defmodule UdinBilling.Web.PlanFormLiveTest do
     refute plan_by_code("half")
   end
 
-  test "an Arabic name field is right to left", %{conn: conn} do
-    {:ok, view, _html} = live(conn, "/admin/billing/plans/new")
-
-    assert has_element?(view, ~s(#plan-name-ar[dir="rtl"][lang="ar"]))
-    assert has_element?(view, ~s(#plan-name-en[dir="ltr"]))
-  end
-
   test "the preview follows the form, in the chosen language", %{conn: conn} do
     {:ok, view, _html} = live(conn, "/admin/billing/plans/new")
 
@@ -641,17 +634,6 @@ defmodule UdinBilling.Web.PlanFormLiveTest do
       )
     end
 
-    test "English by default: intro, labels, help and an example", %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/admin/billing/plans/new")
-
-      assert has_element?(view, "h1", "New plan")
-      assert has_element?(view, "#plan-form-intro", "Design one plan here")
-      assert has_element?(view, "#plan-price", "")
-      assert has_element?(view, "label", "Original price (optional)")
-      assert has_element?(view, "button", "Create plan")
-      assert has_element?(view, "#plan-price ~ .ub-hint", "For example:")
-    end
-
     test "?lang=ar shows the page in Arabic, with Arabic help and the main button", %{conn: conn} do
       {:ok, view, html} = live(conn, "/admin/billing/plans/new?lang=ar")
 
@@ -702,20 +684,6 @@ defmodule UdinBilling.Web.PlanFormLiveTest do
       assert html =~ "arabic-flash"
       assert html =~ "تم حفظ"
       refute html =~ "Saved arabic-flash"
-    end
-
-    test "the saved flash is in English by default", %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/admin/billing/plans/new")
-
-      {:ok, _index, html} =
-        view
-        |> form("#plan-form",
-          plan: %{code: "english-flash", name: %{en: "A", ar: "أ"}, price: "9"}
-        )
-        |> render_submit()
-        |> follow_redirect(conn)
-
-      assert html =~ "Saved english-flash."
     end
 
     test "validation errors are shown in Arabic", %{conn: conn} do

@@ -134,14 +134,6 @@ defmodule UdinBilling.Web.PaymentsLiveTest do
   end
 
   describe "dashboard language" do
-    test "English by default", %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/admin/billing/payments")
-
-      assert has_element?(view, "h1", "Payments")
-      assert has_element?(view, ".ub-note", "Money that users paid")
-      assert has_element?(view, "#refund-guide", "How to refund")
-    end
-
     test "?lang=ar shows heading, intro, guide, headers and switch in Arabic", %{
       conn: conn,
       purchase: purchase

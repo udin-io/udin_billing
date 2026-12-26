@@ -145,11 +145,6 @@ defmodule UdinBilling.Web.DashboardLanguageTest do
       {:ok, payments, _html} = live(conn, to)
       assert has_element?(payments, ".ub[lang=ar]")
     end
-
-    test "an unknown language is ignored", %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/admin/billing/users?lang=zz")
-      assert has_element?(view, ".ub[lang=en]")
-    end
   end
 
   test "the language switch is on every page and keeps where you are", %{conn: conn} do

@@ -52,45 +52,41 @@ defmodule UdinBilling.Web.UnitPricesLiveTest do
       assert html =~ "1 of 2 places need setting up"
     end
 
-    test "saving a price sells one unit there", %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/admin/billing/unit-prices")
+    @tag :sensitive
+    test "an admin prices a place, changes it, takes it off sale and prices it again", ctx do
+      north = "#unit-row-north-north-back"
+      field = "Single ride price at North line"
 
-      html =
-        view
-        |> form("#unit-price-north-north-back", unit: %{price: "150"})
-        |> render_submit()
+      save = fn page, typed ->
+        within(page, north, &(&1 |> fill_in(field, with: typed) |> click_button("Save")))
+      end
 
-      assert html =~ "Saved"
+      page =
+        ctx.conn
+        |> visit("/admin/billing/unit-prices")
+        |> save.("150")
+        |> assert_has("[role=status]", text: "Saved")
+
       assert Decimal.equal?(price("north"), 150)
-    end
-
-    test "a changed price is saved, and an empty one is refused", %{conn: conn} do
-      {:ok, _} = UnitPrices.set(@north, Decimal.new("150"), %{admin: true})
-      {:ok, view, html} = live(conn, "/admin/billing/unit-prices")
-      assert html =~ ~s(value="150")
-
-      view |> form("#unit-price-north-north-back", unit: %{price: "175"}) |> render_submit()
-      assert Decimal.equal?(price("north"), 175)
-
-      html = view |> form("#unit-price-north-north-back", unit: %{price: " "}) |> render_submit()
-      assert html =~ "Enter a price"
-      assert Decimal.equal?(price("north"), 175)
-    end
-
-    test "Take off sale stops selling one unit there, and a new price sells it again", ctx do
-      {:ok, _} = UnitPrices.set(@north, Decimal.new("150"), %{admin: true})
       bundle = plan_fixture(%{scopes: @north, features: %{"rides" => 10}})
-      {:ok, view, _html} = live(ctx.conn, "/admin/billing/unit-prices")
 
-      assert has_element?(view, "#unit-off-sale-north-north-back[data-confirm]")
-      html = view |> element("#unit-off-sale-north-north-back") |> render_click()
+      page = page |> save.("175") |> assert_has(north <> " input[value='175']")
+      assert Decimal.equal?(price("north"), 175)
 
-      assert html =~ "off sale"
+      page = page |> save.(" ") |> assert_has(north, text: "Enter a price")
+      assert Decimal.equal?(price("north"), 175)
+
+      page =
+        page
+        |> assert_has("#unit-off-sale-north-north-back[data-confirm]")
+        |> click_button("#{north} button", "Take off sale")
+        |> assert_has("[role=status]", text: "North line is off sale")
+        |> assert_has("#{north} .ub-missing", text: "Needs a price")
+
       assert is_nil(price("north"))
       assert Ash.get!(Plan, bundle.id, authorize?: false).status == :active
-      assert has_element?(view, "#unit-row-north-north-back .ub-missing", "Needs a price")
 
-      view |> form("#unit-price-north-north-back", unit: %{price: "150"}) |> render_submit()
+      save.(page, "150")
       assert Decimal.equal?(price("north"), 150)
     end
 

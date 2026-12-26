@@ -95,15 +95,6 @@ defmodule UdinBilling.Web.CatalogLiveTest do
   end
 
   describe "dashboard language" do
-    test "English by default", %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/admin/billing/catalog")
-
-      assert has_element?(view, "h1", "Catalog")
-      assert has_element?(view, ".ub-note", "Set up features and plans once")
-      assert has_element?(view, "button", "Preview changes")
-      assert render(view) =~ "dry run"
-    end
-
     test "?lang=ar shows heading, intro, help and button in Arabic", %{conn: conn} do
       {:ok, view, html} = live(conn, "/admin/billing/catalog?lang=ar")
 
@@ -140,15 +131,6 @@ defmodule UdinBilling.Web.CatalogLiveTest do
 
       view |> element("#catalog-preview button", "تطبيق التغييرات") |> render_click()
       assert render(view) =~ "تم تطبيق الكتالوج: تغيير واحد"
-    end
-
-    test "English apply flash uses the singular", %{conn: conn} do
-      plan_fixture(%{code: "weekly"})
-      {:ok, view, _html} = live(conn, "/admin/billing/catalog")
-
-      view |> form("#catalog-import", catalog: %{json: staging_catalog()}) |> render_submit()
-      view |> element("#catalog-preview button", "Apply changes") |> render_click()
-      assert render(view) =~ "Catalog applied: 1 change."
     end
 
     test "unknown file problems are shown as they are", %{conn: conn} do

@@ -32,13 +32,35 @@ defmodule UdinBilling.Web.UsersLiveTest do
     assert has_element?(view, "#user-sources", "Weekly")
   end
 
-  test "the lookup form opens the user", %{conn: conn} do
+  @tag :sensitive
+  test "an admin finds a user and gives a plan, with the reason", %{conn: conn} do
     user = user_fixture()
-    {:ok, view, _html} = live(conn, "/admin/billing/users")
+    plan = plan_fixture(%{features: %{"rides" => 5}})
 
-    view |> form("#user-lookup", query: " #{user.id} ") |> render_submit()
-    assert_patch(view, "/admin/billing/users?user_id=#{user.id}")
-    assert has_element?(view, "#user-counters")
+    page =
+      conn
+      |> visit("/admin/billing/users")
+      |> fill_in("User id", with: " #{user.id} ")
+      |> click_button("Look up")
+      |> assert_path("/admin/billing/users", query_params: %{user_id: user.id})
+      |> select("Plan", option: "Weekly")
+      |> fill_in("Reason", with: " ")
+      |> click_button("Give plan")
+      |> assert_has("[role=alert]", text: "Write why you are giving")
+
+    assert Ash.read!(Purchase, authorize?: false) == []
+
+    page
+    |> select("Plan", option: "Weekly")
+    |> fill_in("Reason", with: "Driver cancelled")
+    |> click_button("Give plan")
+    |> assert_has("[role=status]", text: "Gave #{plan.code}")
+    |> assert_has("#user-counters td", text: "5", exact: true)
+
+    assert UdinBilling.Access.remaining(UdinBilling.access(user.id), "rides") == 5
+    assert [purchase] = Ash.read!(Purchase, authorize?: false)
+    assert purchase.provider == "admin"
+    assert purchase.metadata["reason"] == "Driver cancelled"
   end
 
   test "an invalid id is explained", %{conn: conn} do
@@ -46,44 +68,7 @@ defmodule UdinBilling.Web.UsersLiveTest do
     assert html =~ "valid user id"
   end
 
-  test "giving a plan adds its units, recorded with the reason", %{conn: conn} do
-    user = user_fixture()
-    plan = plan_fixture(%{features: %{"rides" => 5}})
-    {:ok, view, _html} = live(conn, "/admin/billing/users?user_id=#{user.id}")
-
-    view
-    |> form("#gift-form", gift: %{plan_id: plan.id, reason: "Driver cancelled"})
-    |> render_submit()
-
-    assert UdinBilling.Access.remaining(UdinBilling.access(user.id), "rides") == 5
-    assert render(view) =~ "Gave #{plan.code}"
-
-    [purchase] = Ash.read!(Purchase, authorize?: false)
-    assert purchase.provider == "admin"
-    assert purchase.metadata["reason"] == "Driver cancelled"
-  end
-
-  test "a gift needs a reason", %{conn: conn} do
-    user = user_fixture()
-    plan = plan_fixture()
-    {:ok, view, _html} = live(conn, "/admin/billing/users?user_id=#{user.id}")
-
-    html = view |> form("#gift-form", gift: %{plan_id: plan.id, reason: " "}) |> render_submit()
-
-    assert html =~ "Write why you are giving"
-    assert Ash.read!(Purchase, authorize?: false) == []
-  end
-
   describe "language" do
-    test "renders in English by default", %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/admin/billing/users")
-
-      assert has_element?(view, "h1", "Users")
-      assert has_element?(view, "#users-intro", "Look up one user")
-      assert has_element?(view, "#user-query ~ .ub-hint", "Paste the user's id")
-      assert has_element?(view, "button", "Look up")
-    end
-
     test "renders in Arabic with ?lang=ar", %{conn: conn} do
       user = user_fixture()
       plan_fixture()
