@@ -25,7 +25,7 @@ defmodule UdinBilling.Web.UnitPricesLiveTest do
       {:ok, _view, html} = live(conn, "/admin/billing/unit-prices")
 
       assert html =~ "North line" and html =~ "South line"
-      assert html =~ "Needs a price and a bundle"
+      assert html =~ "Needs a price and a plan"
     end
 
     test "highlights each place missing a unit price or bundles, and counts them", %{conn: conn} do
@@ -33,9 +33,9 @@ defmodule UdinBilling.Web.UnitPricesLiveTest do
 
       {:ok, view, html} = live(conn, "/admin/billing/unit-prices")
 
-      assert has_element?(view, "#unit-row-north-north-back .ub-missing", "Needs a bundle")
+      assert has_element?(view, "#unit-row-north-north-back .ub-missing", "Needs a plan")
       refute has_element?(view, "#unit-row-north-north-back .ub-money.is-missing")
-      assert has_element?(view, "#unit-row-south .ub-missing", "Needs a price and a bundle")
+      assert has_element?(view, "#unit-row-south .ub-missing", "Needs a price and a plan")
       assert has_element?(view, "#unit-row-south .ub-money.is-missing")
       assert html =~ "2 of 2 places need setting up"
     end
@@ -178,6 +178,16 @@ defmodule UdinBilling.Web.UnitPricesLiveTest do
         {:ok, view, _html} = live(conn, "/admin/billing/unit-prices?lang=#{lang}")
         assert has_element?(view, "#unit-prices thead", name)
       end
+    end
+
+    test "an Arabic admin reads the page and its messages in Arabic", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/billing/unit-prices?lang=ar")
+
+      assert has_element?(view, "h1", "أسعار الوحدات")
+      assert has_element?(view, "#unit-price-south button", "حفظ")
+
+      view |> form("#unit-price-south", unit: %{price: "0"}) |> render_submit()
+      assert has_element?(view, "#unit-price-error-south", "اكتب سعرًا أكبر من 0")
     end
 
     test "is in the navigation when the app prices units", %{conn: conn} do

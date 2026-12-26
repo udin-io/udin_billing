@@ -215,3 +215,14 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Priced in the App Store / Google Play"
 msgstr ""
+
+#: lib/udin_billing/web/components.ex
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Unit prices"
+msgstr ""
+
+#: lib/udin_billing/web/auth.ex
+#, elixir-autogen, elixir-format
+msgid "Unit prices aren't used here."
+msgstr ""

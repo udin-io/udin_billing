@@ -626,3 +626,68 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "needed for plans sold through the app stores"
 msgstr ""
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{place} (no longer offered)"
+msgstr ""
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "Anywhere"
+msgstr ""
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "Buyers can use what this plan includes only there. It can't change once the plan has buyers."
+msgstr ""
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "Buyers save"
+msgstr ""
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "Full price"
+msgstr ""
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing"
+msgstr ""
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "Place"
+msgstr ""
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "Set it on the unit prices page."
+msgstr ""
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "This place has no unit price yet."
+msgstr ""
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "This plan"
+msgstr ""
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "Where it can be used"
+msgstr ""
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "choose where it can be used"
+msgstr ""
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "set the unit price of this place first"
+msgstr ""
