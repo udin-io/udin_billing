@@ -231,3 +231,14 @@ msgstr "سنة"
 #, elixir-autogen, elixir-format
 msgid "Priced in the App Store / Google Play"
 msgstr "السعر يحدده App Store أو Google Play"
+
+#: lib/udin_billing/web/components.ex
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Unit prices"
+msgstr "أسعار الوحدات"
+
+#: lib/udin_billing/web/auth.ex
+#, elixir-autogen, elixir-format
+msgid "Unit prices aren't used here."
+msgstr "أسعار الوحدات غير مستخدمة هنا."

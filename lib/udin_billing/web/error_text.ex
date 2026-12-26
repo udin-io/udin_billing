@@ -38,12 +38,26 @@ defmodule UdinBilling.Web.ErrorText do
   defp separator("ar"), do: "، "
   defp separator(_locale), do: ", "
 
+  defp separator, do: separator(Gettext.get_locale(UdinBilling.Gettext))
+
   @doc "One example message for each rule."
   @spec known_messages() :: [String.t()]
   def known_messages, do: Enum.map(rules(), fn {example, _pattern, _render} -> example end)
 
-  defp render(message) do
-    Enum.find_value(rules(), message, fn {_example, pattern, render} ->
+  defp render(message), do: by_rule(message) || about_feature(message) || message
+
+  # A plan's message about one feature starts with the feature's key ("rides: is invalid").
+  defp about_feature(message) do
+    with [_, key, rest] <- Regex.run(~r/\A([a-z][a-z0-9_]*): (.+)\z/, message),
+         text when is_binary(text) <- by_rule(rest) do
+      "#{key}: #{text}"
+    else
+      _ -> nil
+    end
+  end
+
+  defp by_rule(message) do
+    Enum.find_value(rules(), fn {_example, pattern, render} ->
       case Regex.named_captures(pattern, message) do
         nil -> nil
         captures -> render.(captures)
@@ -87,8 +101,8 @@ defmodule UdinBilling.Web.ErrorText do
       {"recurring plans are disabled, enabled: free, one_time",
        ~r/\A(?<kind>\S+) plans are disabled, enabled: (?<modes>.+)\z/,
        &dgettext("errors", "%{kind} plans are disabled, enabled: %{modes}",
-         kind: &1["kind"],
-         modes: &1["modes"]
+         kind: kind(&1["kind"]),
+         modes: kinds(&1["modes"])
        )},
       {"paid amount doesn't match the price", ~r/\Apaid amount doesn't match the price\z/,
        fn _ -> dgettext("errors", "paid amount doesn't match the price") end},
@@ -126,6 +140,30 @@ defmodule UdinBilling.Web.ErrorText do
          lang: &1["lang"],
          langs: &1["langs"]
        )},
+      {"a switch must be true or false", ~r/\Aa switch must be true or false\z/,
+       fn _ -> dgettext("errors", "a switch must be true or false") end},
+      {"a counter must be a whole number >= 0 or unlimited",
+       ~r/\Aa counter must be a whole number >= 0 or unlimited\z/,
+       fn _ -> dgettext("errors", "a counter must be a whole number >= 0 or unlimited") end},
+      {"counter resets are disabled in this app", ~r/\Acounter resets are disabled in this app\z/,
+       fn _ -> dgettext("errors", "counter resets are disabled in this app") end},
+      {"plans sold through the app stores need the ids the stores know them by",
+       ~r/\Aplans sold through the app stores need the ids the stores know them by\z/,
+       fn _ ->
+         dgettext(
+           "errors",
+           "plans sold through the app stores need the ids the stores know them by"
+         )
+       end},
+      {"the free plan isn't sold through the app stores",
+       ~r/\Athe free plan isn't sold through the app stores\z/,
+       fn _ -> dgettext("errors", "the free plan isn't sold through the app stores") end},
+      {"plans sold directly need a price", ~r/\Aplans sold directly need a price\z/,
+       fn _ -> dgettext("errors", "plans sold directly need a price") end},
+      {"choose where it can be used", ~r/\Achoose where it can be used\z/,
+       fn _ -> dgettext("errors", "choose where it can be used") end},
+      {"set the unit price of this place first", ~r/\Aset the unit price of this place first\z/,
+       fn _ -> dgettext("errors", "set the unit price of this place first") end},
       {"is required", ~r/\Ais required\z/, fn _ -> dgettext("errors", "is required") end},
       {"is invalid", ~r/\Ais invalid\z/, fn _ -> dgettext("errors", "is invalid") end},
       {"has already been taken", ~r/\Ahas already been taken\z/,
@@ -137,9 +175,16 @@ defmodule UdinBilling.Web.ErrorText do
     ]
   end
 
+  defp kinds(list), do: list |> String.split(", ") |> Enum.map_join(separator(), &kind/1)
+
+  defp kind("free"), do: dgettext("errors", "free")
+  defp kind("one_time"), do: dgettext("errors", "one-time")
+  defp kind("recurring"), do: dgettext("errors", "subscription")
+  defp kind(other), do: other
+
   # The names of the plan fields a sold plan can't change, in the admin's words.
   defp terms(list) do
-    list |> String.split(", ") |> Enum.map_join(", ", &term/1)
+    list |> String.split(", ") |> Enum.map_join(separator(), &term/1)
   end
 
   defp term("kind"), do: dgettext("errors", "plan type")
