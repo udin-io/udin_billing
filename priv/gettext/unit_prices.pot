@@ -1,0 +1,102 @@
+## This file is a PO Template file.
+##
+## "msgid"s here are often extracted from source code.
+## Add new messages manually only if they're dynamic
+## messages that can't be statically extracted.
+##
+## Run "mix gettext.extract" to bring this file up to
+## date. Leave "msgstr"s empty as changing them here has no
+## effect: edit them in PO (.po) files instead.
+#
+msgid ""
+msgstr ""
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{missing} of %{total} places need setting up."
+msgstr ""
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{place} is off sale for one %{unit}."
+msgstr ""
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{unit} price"
+msgstr ""
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{unit} price at %{place}"
+msgstr ""
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Plans on sale"
+msgstr ""
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Enter a price"
+msgstr ""
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Enter a price above 0, like 150 or 99.5"
+msgstr ""
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Needs a plan"
+msgstr ""
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Needs a price"
+msgstr ""
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Needs a price and a plan"
+msgstr ""
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Only admins can change prices."
+msgstr ""
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Place"
+msgstr ""
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Save"
+msgstr ""
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Saved."
+msgstr ""
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Set a price for each place before selling plans there. Buyers see what a plan saves them against it. Changing a price never changes what buyers already paid."
+msgstr ""
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Stop selling one %{unit} at %{place}? Plans there stay on sale, but no new plan can be made there until it has a price again. Buyers keep what they bought."
+msgstr ""
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Take off sale"
+msgstr ""
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "That place is gone."
+msgstr ""

@@ -1,0 +1,102 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{missing} of %{total} places need setting up."
+msgstr "أماكن تحتاج إلى إعداد: %{missing} من %{total}."
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{place} is off sale for one %{unit}."
+msgstr "توقف بيع %{unit} في %{place}."
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{unit} price"
+msgstr "سعر %{unit}"
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{unit} price at %{place}"
+msgstr "سعر %{unit} في %{place}"
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Plans on sale"
+msgstr "الباقات المعروضة للبيع"
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Enter a price"
+msgstr "اكتب السعر"
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Enter a price above 0, like 150 or 99.5"
+msgstr "اكتب سعرًا أكبر من 0، مثل 150 أو 99.5"
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Needs a plan"
+msgstr "يحتاج إلى باقة"
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Needs a price"
+msgstr "يحتاج إلى سعر"
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Needs a price and a plan"
+msgstr "يحتاج إلى سعر وباقة"
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Only admins can change prices."
+msgstr "المسؤولون فقط يمكنهم تغيير الأسعار."
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Place"
+msgstr "المكان"
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Save"
+msgstr "حفظ"
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Saved."
+msgstr "تم الحفظ."
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Set a price for each place before selling plans there. Buyers see what a plan saves them against it. Changing a price never changes what buyers already paid."
+msgstr "حدد سعرًا لكل مكان قبل بيع الباقات فيه. يرى المشترون كم توفّر لهم الباقة مقارنة بهذا السعر. تغيير السعر لا يغيّر أبدًا ما دفعه المشترون من قبل."
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Stop selling one %{unit} at %{place}? Plans there stay on sale, but no new plan can be made there until it has a price again. Buyers keep what they bought."
+msgstr "هل تريد إيقاف بيع %{unit} في %{place}؟ تبقى الباقات هناك معروضة للبيع، لكن لا يمكن إنشاء باقة جديدة هناك حتى يكون للمكان سعر من جديد. يحتفظ المشترون بما اشتروه."
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "Take off sale"
+msgstr "إيقاف البيع"
+
+#: lib/udin_billing/web/unit_prices_live.ex
+#, elixir-autogen, elixir-format
+msgid "That place is gone."
+msgstr "هذا المكان لم يعد موجودًا."

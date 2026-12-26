@@ -82,7 +82,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           {:noreply, put_flash(socket, :error, dgettext("unit_prices", "That place is gone."))}
 
         {:error, error} ->
-          {:noreply, put_error(socket, key, text, error_message(error))}
+          {:noreply, put_error(socket, key, text, error_text(error, socket.assigns.ub_lang))}
       end
     end
 
@@ -107,7 +107,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           {:noreply, put_flash(socket, :error, dgettext("unit_prices", "That place is gone."))}
 
         {:error, error} ->
-          {:noreply, put_flash(socket, :error, error_message(error))}
+          {:noreply, put_flash(socket, :error, error_text(error, socket.assigns.ub_lang))}
       end
     end
 
@@ -126,7 +126,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         <p class="ub-lead">
           {dgettext(
             "unit_prices",
-            "Set a price for each place before selling bundles there. Buyers see what a bundle saves them against it. Changing a price never changes what buyers already paid."
+            "Set a price for each place before selling plans there. Buyers see what a plan saves them against it. Changing a price never changes what buyers already paid."
           )}
         </p>
 
@@ -142,7 +142,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
               <tr>
                 <th>{dgettext("unit_prices", "Place")}</th>
                 <th>{dgettext("unit_prices", "%{unit} price", unit: @unit)}</th>
-                <th>{dgettext("unit_prices", "Bundles on sale")}</th>
+                <th>{dgettext("unit_prices", "Plans on sale")}</th>
                 <th><span class="ub-sr-only">{dgettext("unit_prices", "Take off sale")}</span></th>
               </tr>
             </thead>
@@ -161,7 +161,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
                   />
                 </td>
                 <td>
-                  <span class="ub-prices-label">{dgettext("unit_prices", "Bundles on sale")}</span>
+                  <span class="ub-prices-label">{dgettext("unit_prices", "Plans on sale")}</span>
                   {place.bundles}
                 </td>
                 <td class="ub-prices-action">
@@ -174,7 +174,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
                     data-confirm={
                       dgettext(
                         "unit_prices",
-                        "Stop selling one %{unit} at %{place}? Bundles there stay on sale, but no new bundle can be made there until it has a price again. Buyers keep what they bought.",
+                        "Stop selling one %{unit} at %{place}? Plans there stay on sale, but no new plan can be made there until it has a price again. Buyers keep what they bought.",
                         unit: @unit,
                         place: place.label
                       )
@@ -258,10 +258,10 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     defp missing?(place), do: needs(place) != nil
 
     defp needs(%{price: nil, bundles: 0}),
-      do: dgettext("unit_prices", "Needs a price and a bundle")
+      do: dgettext("unit_prices", "Needs a price and a plan")
 
     defp needs(%{price: nil}), do: dgettext("unit_prices", "Needs a price")
-    defp needs(%{bundles: 0}), do: dgettext("unit_prices", "Needs a bundle")
+    defp needs(%{bundles: 0}), do: dgettext("unit_prices", "Needs a plan")
     defp needs(_place), do: nil
 
     defp find_place(places, key) do
@@ -302,10 +302,11 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       )
     end
 
-    defp error_message(:forbidden), do: dgettext("unit_prices", "Only admins can change prices.")
+    defp error_text(:forbidden, _lang),
+      do: dgettext("unit_prices", "Only admins can change prices.")
 
-    defp error_message(%{__exception__: true} = error), do: Exception.message(error)
-    defp error_message(error), do: inspect(error)
+    defp error_text(error, lang),
+      do: error |> error_messages(lang) |> Map.values() |> Enum.join(", ")
 
     # An HTML id from the place's scopes: letters, digits and dashes only.
     defp row_id(place), do: place.scopes |> Enum.join("-") |> String.replace(~r/[^\w-]/u, "")

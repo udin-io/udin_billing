@@ -626,3 +626,58 @@ msgstr "من يحصّل المبلغ من المشترين. اختر متاجر 
 #, elixir-autogen, elixir-format
 msgid "needed for plans sold through the app stores"
 msgstr "مطلوب للباقات التي تُباع عبر متاجر التطبيقات"
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{place} (no longer offered)"
+msgstr "%{place} (لم يعد متاحًا)"
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "Anywhere"
+msgstr "في أي مكان"
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "Buyers can use what this plan includes only there. It can't change once the plan has buyers."
+msgstr "يستطيع المشترون استخدام ما تشمله هذه الباقة في هذا المكان فقط. لا يمكن تغييره بعد أن يشتري الباقة أحد."
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "Buyers save"
+msgstr "يوفّر المشترون"
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "Full price"
+msgstr "السعر الكامل"
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing"
+msgstr "لا شيء"
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "Place"
+msgstr "المكان"
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "Set it on the unit prices page."
+msgstr "حدده في صفحة أسعار الوحدات."
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "This place has no unit price yet."
+msgstr "لا يوجد سعر وحدة لهذا المكان بعد."
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "This plan"
+msgstr "هذه الباقة"
+
+#: lib/udin_billing/web/plan_form_live.ex
+#, elixir-autogen, elixir-format
+msgid "Where it can be used"
+msgstr "أين يمكن استخدامها"

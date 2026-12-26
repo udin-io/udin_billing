@@ -175,3 +175,58 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "user not found"
 msgstr ""
+
+#: lib/udin_billing/web/error_text.ex
+#, elixir-autogen, elixir-format
+msgid "free"
+msgstr ""
+
+#: lib/udin_billing/web/error_text.ex
+#, elixir-autogen, elixir-format
+msgid "one-time"
+msgstr ""
+
+#: lib/udin_billing/web/error_text.ex
+#, elixir-autogen, elixir-format
+msgid "subscription"
+msgstr ""
+
+#: lib/udin_billing/web/error_text.ex
+#, elixir-autogen, elixir-format
+msgid "a counter must be a whole number >= 0 or unlimited"
+msgstr ""
+
+#: lib/udin_billing/web/error_text.ex
+#, elixir-autogen, elixir-format
+msgid "a switch must be true or false"
+msgstr ""
+
+#: lib/udin_billing/web/error_text.ex
+#, elixir-autogen, elixir-format
+msgid "counter resets are disabled in this app"
+msgstr ""
+
+#: lib/udin_billing/web/error_text.ex
+#, elixir-autogen, elixir-format
+msgid "plans sold directly need a price"
+msgstr ""
+
+#: lib/udin_billing/web/error_text.ex
+#, elixir-autogen, elixir-format
+msgid "plans sold through the app stores need the ids the stores know them by"
+msgstr ""
+
+#: lib/udin_billing/web/error_text.ex
+#, elixir-autogen, elixir-format
+msgid "the free plan isn't sold through the app stores"
+msgstr ""
+
+#: lib/udin_billing/web/error_text.ex
+#, elixir-autogen, elixir-format
+msgid "choose where it can be used"
+msgstr ""
+
+#: lib/udin_billing/web/error_text.ex
+#, elixir-autogen, elixir-format
+msgid "set the unit price of this place first"
+msgstr ""
