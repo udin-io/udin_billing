@@ -1,5 +1,7 @@
 defmodule Mix.Tasks.UdinBilling.InstallTest do
-  use ExUnit.Case, async: true
+  # Not async: while it runs, Igniter puts the config it writes into the running app's
+  # settings, so a test running beside this one would see plan kinds turned off.
+  use ExUnit.Case, async: false
 
   import Igniter.Test
 
