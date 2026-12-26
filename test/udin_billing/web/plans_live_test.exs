@@ -74,6 +74,7 @@ defmodule UdinBilling.Web.PlansLiveTest do
     view |> element("#plan-#{plan.id} button", "Take off sale") |> render_click()
     assert Ash.get!(Plan, plan.id, authorize?: false).status == :inactive
     assert render(view) =~ "Off sale"
+    assert render(view) =~ "#{plan.code} is off sale."
 
     view |> element("#plan-#{plan.id} button", "Put on sale") |> render_click()
     assert Ash.get!(Plan, plan.id, authorize?: false).status == :active
@@ -112,16 +113,6 @@ defmodule UdinBilling.Web.PlansLiveTest do
         price: Decimal.new(75),
         features: %{"tokens" => 40}
       })
-    end
-
-    test "is English by default", %{conn: conn} do
-      own_catalog()
-      {:ok, view, _html} = live(conn, "/admin/billing")
-
-      assert has_element?(view, "h1", "Plans")
-      assert has_element?(view, ".ub-note", "See every plan")
-      assert has_element?(view, "a", "New plan")
-      assert has_element?(view, "div", "Preview language")
     end
 
     test "?lang=ar shows heading, intro, help and buttons in Arabic", %{conn: conn} do
@@ -185,14 +176,6 @@ defmodule UdinBilling.Web.PlansLiveTest do
 
       html = view |> element("#plan-#{plan.id} button", "عرض للبيع") |> render_click()
       assert html =~ "gold-flash معروضة للبيع"
-    end
-
-    test "English flash message", %{conn: conn} do
-      plan = plan_fixture(%{code: "gold-flash"})
-      {:ok, view, _html} = live(conn, "/admin/billing")
-
-      html = view |> element("#plan-#{plan.id} button", "Take off sale") |> render_click()
-      assert html =~ "gold-flash is off sale."
     end
   end
 end

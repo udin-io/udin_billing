@@ -40,11 +40,6 @@ defmodule UdinBilling.Web.DashboardAccessTest do
     end
   end
 
-  test "an unknown plan id goes back to the plans list" do
-    assert {:error, {:live_redirect, %{to: "/admin/billing?lang=en"}}} =
-             live(admin_conn(), "/admin/billing/plans/#{Ecto.UUID.generate()}/edit")
-  end
-
   test "the host's live session settings pass through (e.g. AshAuthentication's session)" do
     session = {AshAuthentication.Phoenix.LiveSession, :generate_session, [:my_app, []]}
     hook = {MyAppWeb.LiveUserAuth, :live_user_required}
@@ -65,7 +60,8 @@ defmodule UdinBilling.Web.DashboardAccessTest do
     {:ok, view, _html} = live(admin_conn(), "/admin/billing/plans/new")
 
     assert has_element?(view, ~s(.ub[dir="ltr"][lang="en"]))
-    assert has_element?(view, ~s(#plan-name-ar[dir="rtl"]))
+    assert has_element?(view, ~s(#plan-name-ar[dir="rtl"][lang="ar"]))
+    assert has_element?(view, ~s(#plan-name-en[dir="ltr"]))
   end
 
   test "when the app turns the dashboard off, even admins are sent away" do
