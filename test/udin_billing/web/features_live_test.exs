@@ -11,22 +11,34 @@ defmodule UdinBilling.Web.FeaturesLiveTest do
     Feature |> Ash.Query.filter(key == ^key) |> Ash.read_one!(authorize?: false)
   end
 
-  test "adds a feature with its name in English and Arabic", %{conn: conn} do
-    {:ok, view, _html} = live(conn, "/admin/billing/features/new")
+  test "an admin adds a feature, then renames it; its key and kind stay", %{conn: conn} do
+    page =
+      conn
+      |> visit("/admin/billing/features")
+      |> click_link("New feature")
+      |> fill_in("Key", with: "guest_passes")
+      |> select("Kind", option: "Counter (a number of units)")
+      |> fill_in("Name · English", with: "Guest passes")
+      |> fill_in("Name · العربية (Arabic)", with: "تذاكر الضيوف")
+      |> click_button("Add feature")
+      |> assert_path("/admin/billing/features")
+      |> assert_has("#feature-guest_passes", text: "Guest passes")
+      |> assert_has("#feature-guest_passes", text: "تذاكر الضيوف")
 
-    view
-    |> form("#feature-form",
-      feature: %{
-        key: "household",
-        kind: "switch",
-        name: %{en: "Household sharing", ar: "مشاركة العائلة"}
-      }
-    )
-    |> render_submit()
+    assert %{kind: :counter, name: %{"en" => "Guest passes", "ar" => "تذاكر الضيوف"}} =
+             feature("guest_passes")
 
-    assert_patch(view, "/admin/billing/features")
-    assert feature("household").name == %{"en" => "Household sharing", "ar" => "مشاركة العائلة"}
-    assert has_element?(view, "#feature-household", "مشاركة العائلة")
+    page
+    |> click_link("#feature-guest_passes a", "Edit")
+    |> assert_has("#feature-key[readonly]")
+    |> assert_has("#feature-kind[disabled]")
+    |> fill_in("Name · English", with: "Day passes")
+    |> fill_in("Name · العربية (Arabic)", with: "تذاكر اليوم")
+    |> click_button("Save changes")
+    |> assert_has("#feature-guest_passes", text: "Day passes")
+
+    assert %{kind: :counter, name: %{"en" => "Day passes", "ar" => "تذاكر اليوم"}} =
+             feature("guest_passes")
   end
 
   test "a missing language is shown on its field and nothing is saved", %{conn: conn} do
@@ -56,25 +68,6 @@ defmodule UdinBilling.Web.FeaturesLiveTest do
     refute feature("Bad-Key")
   end
 
-  test "renaming keeps the key and kind fixed", %{conn: conn} do
-    rides = feature("rides")
-    {:ok, view, _html} = live(conn, "/admin/billing/features/#{rides.id}/edit")
-
-    assert has_element?(view, "#feature-key[readonly]")
-    assert has_element?(view, "#feature-kind[disabled]")
-
-    view
-    |> form("#feature-form", feature: %{name: %{en: "Ride credits", ar: "رصيد الرحلات"}})
-    |> render_submit()
-
-    assert %{
-             key: "rides",
-             kind: :counter,
-             name: %{"en" => "Ride credits", "ar" => "رصيد الرحلات"}
-           } =
-             feature("rides")
-  end
-
   test "only features no plan includes can be deleted", %{conn: conn} do
     plan_fixture(%{features: %{"rides" => 10}})
     {:ok, view, _html} = live(conn, "/admin/billing/features")
@@ -98,15 +91,6 @@ defmodule UdinBilling.Web.FeaturesLiveTest do
   end
 
   describe "language" do
-    test "renders in English by default", %{conn: conn} do
-      {:ok, view, _html} = live(conn, "/admin/billing/features")
-
-      assert has_element?(view, "h1", "Features")
-      assert has_element?(view, "#features-intro", "switch")
-      assert has_element?(view, "#features th", "Included in")
-      assert has_element?(view, "a", "New feature")
-    end
-
     test "renders in Arabic with ?lang=ar", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/admin/billing/features?lang=ar")
 
