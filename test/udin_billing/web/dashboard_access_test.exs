@@ -1,13 +1,22 @@
 defmodule UdinBilling.Web.DashboardAccessTest do
   use UdinBilling.ConnCase
 
-  @pages ~w(/ /plans/new /features /features/new /users /webhooks)
+  @moduletag :sensitive
+
+  @pages ~w(/ /plans/new /unit-prices /features /features/new /users /payments /webhooks /catalog)
+
+  # The Unit prices page is only there for an app that prices units.
+  setup :enable_unit_prices
+
+  defp pages do
+    [feature | _] = Ash.read!(Feature, authorize?: false)
+    @pages ++ ["/plans/#{plan_fixture().id}/edit", "/features/#{feature.id}/edit"]
+  end
 
   test "admins can open every page" do
     conn = admin_conn()
-    plan = plan_fixture()
 
-    for page <- @pages ++ ["/plans/#{plan.id}/edit"] do
+    for page <- pages() do
       assert {:ok, _view, _html} = live(conn, "/admin/billing" <> page), page
     end
   end
@@ -15,7 +24,7 @@ defmodule UdinBilling.Web.DashboardAccessTest do
   test "signed-in users who aren't admins are sent away from every page" do
     conn = log_in(build_conn(), user_fixture())
 
-    for page <- @pages do
+    for page <- pages() do
       assert {:error, {:redirect, %{to: "/login", flash: flash}}} =
                live(conn, "/admin/billing" <> page)
 
@@ -23,8 +32,12 @@ defmodule UdinBilling.Web.DashboardAccessTest do
     end
   end
 
-  test "anonymous visitors are sent away" do
-    assert {:error, {:redirect, %{to: "/login"}}} = live(build_conn(), "/admin/billing")
+  test "anonymous visitors are sent away from every page" do
+    for page <- pages() do
+      assert {:error, {:redirect, %{to: "/login"}}} =
+               live(build_conn(), "/admin/billing" <> page),
+             page
+    end
   end
 
   test "an unknown plan id goes back to the plans list" do
