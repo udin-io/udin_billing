@@ -1,5 +1,6 @@
 defmodule Mix.Tasks.UdinBilling.InstallTest do
-  use ExUnit.Case, async: true
+  # Igniter puts the test project's settings into the running app while it reads them.
+  use ExUnit.Case, async: false
 
   import Igniter.Test
 
