@@ -2,6 +2,8 @@ defmodule UdinBilling.ConnCase do
   @moduledoc """
   Test case for the dashboard: `UdinBilling.DataCase` plus LiveView testing against
   `UdinBilling.Test.Web.Endpoint`, and helpers to sign in as an admin or a regular user.
+
+  A flow that a person clicks through uses `PhoenixTest` (`visit/2`, `click_button/2`).
   """
   use ExUnit.CaseTemplate
 
@@ -10,7 +12,8 @@ defmodule UdinBilling.ConnCase do
       use UdinBilling.DataCase, async: false
 
       import Phoenix.ConnTest
-      import Phoenix.LiveViewTest
+      import Phoenix.LiveViewTest, except: [open_browser: 1, open_browser: 2]
+      import PhoenixTest
       import UdinBilling.ConnCase
 
       @endpoint UdinBilling.Test.Web.Endpoint

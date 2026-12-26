@@ -27,6 +27,7 @@ defmodule UdinBilling.MixProject do
 
   defp deps do
     [
+      {:phoenix_test, "~> 0.14", only: [:test]},
       {:gettext, "~> 1.0"},
       {:ash, "~> 3.12"},
       {:ash_postgres, "~> 2.6"},

@@ -59,6 +59,11 @@ config :udin_billing, UdinBilling.Test.Web.Endpoint,
   render_errors: [formats: [html: UdinBilling.Test.Web.ErrorHTML]],
   server: false
 
+# PhoenixTest is installed for tests only.
+if config_env() == :test do
+  config :phoenix_test, :endpoint, UdinBilling.Test.Web.Endpoint
+end
+
 config :phoenix, :json_library, Jason
 
 config :ash, :disable_async?, true
