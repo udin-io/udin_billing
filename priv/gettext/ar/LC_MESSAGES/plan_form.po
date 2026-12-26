@@ -681,13 +681,3 @@ msgstr "هذه الباقة"
 #, elixir-autogen, elixir-format
 msgid "Where it can be used"
 msgstr "أين يمكن استخدامها"
-
-#: lib/udin_billing/web/plan_form_live.ex
-#, elixir-autogen, elixir-format
-msgid "choose where it can be used"
-msgstr "اختر أين يمكن استخدامها"
-
-#: lib/udin_billing/web/plan_form_live.ex
-#, elixir-autogen, elixir-format
-msgid "set the unit price of this place first"
-msgstr "حدد سعر الوحدة لهذا المكان أولًا"

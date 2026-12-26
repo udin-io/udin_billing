@@ -1020,12 +1020,6 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     defp localize_message("fill every language or leave all empty"),
       do: dgettext("plan_form", "fill every language or leave all empty")
 
-    defp localize_message("set the unit price of this place first"),
-      do: dgettext("plan_form", "set the unit price of this place first")
-
-    defp localize_message("choose where it can be used"),
-      do: dgettext("plan_form", "choose where it can be used")
-
     defp localize_message(message), do: message
 
     # The app's places, "Anywhere" first unless every plan needs a place, and the plan's

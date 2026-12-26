@@ -82,7 +82,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           {:noreply, put_flash(socket, :error, dgettext("unit_prices", "That place is gone."))}
 
         {:error, error} ->
-          {:noreply, put_error(socket, key, text, error_message(error))}
+          {:noreply, put_error(socket, key, text, error_text(error, socket.assigns.ub_lang))}
       end
     end
 
@@ -107,7 +107,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           {:noreply, put_flash(socket, :error, dgettext("unit_prices", "That place is gone."))}
 
         {:error, error} ->
-          {:noreply, put_flash(socket, :error, error_message(error))}
+          {:noreply, put_flash(socket, :error, error_text(error, socket.assigns.ub_lang))}
       end
     end
 
@@ -302,10 +302,11 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       )
     end
 
-    defp error_message(:forbidden), do: dgettext("unit_prices", "Only admins can change prices.")
+    defp error_text(:forbidden, _lang),
+      do: dgettext("unit_prices", "Only admins can change prices.")
 
-    defp error_message(%{__exception__: true} = error), do: Exception.message(error)
-    defp error_message(error), do: inspect(error)
+    defp error_text(error, lang),
+      do: error |> error_messages(lang) |> Map.values() |> Enum.join(", ")
 
     # An HTML id from the place's scopes: letters, digits and dashes only.
     defp row_id(place), do: place.scopes |> Enum.join("-") |> String.replace(~r/[^\w-]/u, "")

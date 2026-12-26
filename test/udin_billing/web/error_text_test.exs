@@ -19,6 +19,13 @@ defmodule UdinBilling.Web.ErrorTextTest do
     assert ErrorText.translate(message, "en") =~ "price, refill unit"
   end
 
+  test "a message about one feature keeps the feature's key and is translated" do
+    message = "rides: unknown feature, add it to the feature catalog first"
+
+    assert ErrorText.translate_all(message, "ar") =~ ~r/\Arides: \p{Arabic}/u
+    assert ErrorText.translate_all(message, "en") == message
+  end
+
   test "every message the library raises has an Arabic translation" do
     for message <- ErrorText.known_messages() do
       arabic = ErrorText.translate(message, "ar")

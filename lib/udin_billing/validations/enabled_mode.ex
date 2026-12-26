@@ -15,7 +15,8 @@ defmodule UdinBilling.Validations.EnabledMode do
       {:error,
        field: :kind,
        message: "%{kind} plans are disabled, enabled: %{modes}",
-       vars: [kind: kind, modes: Enum.map_join(UdinBilling.Config.modes(), ", ", &to_string/1)]}
+       kind: kind,
+       modes: Enum.map_join(UdinBilling.Config.modes(), ", ", &to_string/1)}
     end
   end
 end
