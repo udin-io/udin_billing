@@ -36,7 +36,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       {:noreply,
        socket
        |> assign(:view, if(params["view"] == "compare", do: "compare", else: "cards"))
-       |> assign(:locale, pick_locale(params["locale"]))}
+       |> assign(:locale, pick_locale(params["locale"], socket.assigns.ub_lang))}
     end
 
     @impl true
@@ -188,6 +188,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
                 :for={plan <- @by_kind[kind]}
                 plan={plan}
                 catalog={@catalog}
+                places={@places}
                 locale={@locale}
                 base={@ub_base}
                 lang={@ub_lang}
@@ -201,6 +202,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           :if={@plans != [] and @view == "compare"}
           plans={@plans}
           catalog={@catalog}
+          places={@places}
           locale={@locale}
           base={@ub_base}
           lang={@ub_lang}
@@ -236,6 +238,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     attr :plan, :map, required: true
     attr :catalog, :list, required: true
+    attr :places, :map, required: true, doc: "From `place_labels/0`"
     attr :locale, :string, required: true
     attr :base, :string, required: true
     attr :lang, :string, required: true
@@ -252,7 +255,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
         <div class="ub-plan-head">
           <div>
             <div class="ub-h2" dir={dir(@locale)} lang={@locale}>
-              {Plan.localized(@plan, :name, @locale)}
+              {plan_title(@plan, @locale, @places)}
             </div>
             <div class="ub-mono ub-muted" dir="ltr">{@plan.code}</div>
           </div>
@@ -365,6 +368,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     attr :plans, :list, required: true
     attr :catalog, :list, required: true
+    attr :places, :map, required: true, doc: "From `place_labels/0`"
     attr :locale, :string, required: true
     attr :base, :string, required: true
     attr :lang, :string, required: true
@@ -384,7 +388,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
               <th scope="col">{dgettext("plans", "Feature")}</th>
               <th :for={plan <- @plans} scope="col" class="ub-center">
                 <.link navigate={href(@lang, @base, "/plans/#{plan.id}/edit")} dir={dir(@locale)}>
-                  {Plan.localized(plan, :name, @locale)}
+                  {plan_title(plan, @locale, @places)}
                 </.link>
                 <div class="ub-small" style="text-transform: none">
                   {buyer_price(plan, @locale)} {buyer_period(plan, @locale)}
@@ -424,6 +428,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
       |> assign(:by_kind, Enum.group_by(plans, & &1.kind))
       |> assign(:groups, @groups)
       |> assign(:locales, Config.locales())
+      |> assign(:places, place_labels())
     end
 
     defp change_status(socket, id, action) do
@@ -459,8 +464,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     defp error_text(error, lang),
       do: error |> error_messages(lang) |> Map.values() |> Enum.join(", ")
 
-    defp pick_locale(locale) do
-      if locale in Config.locales(), do: locale, else: Config.default_locale()
+    defp pick_locale(locale, lang) do
+      if locale in Config.locales(), do: locale, else: lang
     end
 
     # Keeps both languages: `lang` (this dashboard) and `locale` (the cards' preview).

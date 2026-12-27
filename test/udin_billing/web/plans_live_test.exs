@@ -58,6 +58,41 @@ defmodule UdinBilling.Web.PlansLiveTest do
     assert has_element?(view, ~s([dir="rtl"]), "باقة أسبوعية")
   end
 
+  test "the cards open in the dashboard's language, and another one can be chosen", %{conn: conn} do
+    plan_fixture(%{name: %{"en" => "Weekly bundle", "ar" => "باقة أسبوعية"}})
+
+    {:ok, view, _html} = live(conn, "/admin/billing?lang=ar")
+    assert has_element?(view, ".ub-plan", "باقة أسبوعية")
+    refute has_element?(view, ".ub-plan", "Weekly bundle")
+
+    {:ok, view, _html} = live(conn, "/admin/billing?lang=ar&locale=en")
+    assert has_element?(view, ".ub-plan", "Weekly bundle")
+
+    # Switching the dashboard's language switches the cards with it.
+    assert has_element?(view, "#ub-lang-switch a[href*='lang=ar']")
+    refute has_element?(view, "#ub-lang-switch a[href*='locale=']")
+  end
+
+  test "a place's plan shows the place beside its name, on the cards and in the comparison", %{
+    conn: conn
+  } do
+    put_env(:scope_options, {UdinBilling.Test.ScopeOptions, :places})
+    name = %{"en" => "Monthly pack", "ar" => "باقة الشهر"}
+    north = plan_fixture(%{name: name, scopes: ["north-back", "north"]})
+    south = plan_fixture(%{name: name, scopes: ["south"]})
+    anywhere = plan_fixture(%{name: name})
+
+    {:ok, view, _html} = live(conn, "/admin/billing")
+    assert has_element?(view, "#plan-#{north.id} .ub-h2", "Monthly pack • North line")
+    assert has_element?(view, "#plan-#{south.id} .ub-h2", "Monthly pack • South line")
+    assert has_element?(view, "#plan-#{anywhere.id} .ub-h2", "Monthly pack")
+    refute has_element?(view, "#plan-#{anywhere.id} .ub-h2", "•")
+
+    {:ok, view, _html} = live(conn, "/admin/billing?view=compare&lang=ar")
+    assert has_element?(view, "#plans-compare th", "باقة الشهر • North line")
+    assert has_element?(view, "#plans-compare th", "باقة الشهر • South line")
+  end
+
   test "a language added to the config is flagged on plans that lack it", %{conn: conn} do
     plan_fixture()
 

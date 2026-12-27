@@ -53,7 +53,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
            socket
            |> assign(catalog: catalog, mode: mode, submitted?: false, errors: %{})
            |> assign(plan: editing(mode), replacing: replacing(mode), locked: locked?(mode))
-           |> assign(locales: Config.locales(), preview_locale: Config.default_locale())
+           |> assign(locales: Config.locales(), preview_locale: socket.assigns.ub_lang)
            |> assign(
              scope_options: Config.scope_options(),
              unit_prices:
@@ -1169,7 +1169,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     defp feature_name(feature),
       do:
-        Plan.localized(feature, :name, Config.default_locale()) || PlanForm.humanize(feature.key)
+        Plan.localized(feature, :name, Gettext.get_locale(UdinBilling.Gettext)) ||
+          PlanForm.humanize(feature.key)
 
     # Two help sentences (what it is, then an example or warning) as one hint.
     defp help(text, example), do: text <> " " <> example
