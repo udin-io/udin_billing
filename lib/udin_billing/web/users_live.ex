@@ -31,6 +31,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
        assign(socket,
          catalog: catalog,
          plans_by_id: Map.new(plans, &{&1.id, &1}),
+         places: place_labels(),
          giftable: Enum.filter(plans, &(&1.kind == :one_time and &1.status == :active)),
          gift_error: nil,
          searchable: Config.user_search() != nil,
@@ -207,7 +208,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
                 </thead>
                 <tbody>
                   <tr :for={source <- @overview.sources}>
-                    <td>{plan_name(@plans_by_id, source.plan_id)}</td>
+                    <td>{plan_name(@plans_by_id[source.plan_id], @ub_lang, @places)}</td>
                     <td>
                       <.badge>{source_label(source)}</.badge>
                     </td>
@@ -238,7 +239,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
                   name="gift[plan_id]"
                   type="select"
                   label={dgettext("users", "Plan")}
-                  options={Enum.map(@giftable, &{plan_name(@plans_by_id, &1.id), &1.id})}
+                  options={Enum.map(@giftable, &{plan_name(&1, @ub_lang, @places), &1.id})}
                   hint={
                     dgettext(
                       "users",
@@ -369,16 +370,13 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
           key
 
         feature ->
-          Plan.localized(feature, :name, Config.default_locale()) || PlanForm.humanize(key)
+          Plan.localized(feature, :name, Gettext.get_locale(UdinBilling.Gettext)) ||
+            PlanForm.humanize(key)
       end
     end
 
-    defp plan_name(plans_by_id, plan_id) do
-      case plans_by_id[plan_id] do
-        nil -> dgettext("users", "Unknown plan")
-        plan -> Plan.localized(plan, :name, Config.default_locale()) || plan.code
-      end
-    end
+    defp plan_name(nil, _lang, _places), do: dgettext("users", "Unknown plan")
+    defp plan_name(plan, lang, places), do: plan_title(plan, lang, places)
 
     defp source_label(%{subscription_id: id}) when not is_nil(id),
       do: dgettext("users", "Subscription")

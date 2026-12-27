@@ -31,7 +31,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     import UdinBilling.Web.Components
 
-    alias UdinBilling.{Admin, Plan}
+    alias UdinBilling.Admin
 
     @views %{"refund" => [status: :refund_required], "all" => []}
     @statuses [:pending, :paid, :failed, :cancelled, :refund_required, :refunded]
@@ -41,7 +41,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     @late_reason "Paid after the checkout was cancelled"
 
     @impl true
-    def mount(_params, _session, socket), do: {:ok, assign(socket, :statuses, @statuses)}
+    def mount(_params, _session, socket),
+      do: {:ok, assign(socket, statuses: @statuses, places: place_labels())}
 
     @impl true
     def handle_params(params, _uri, socket) do
@@ -149,6 +150,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
                 :for={payment <- @payments}
                 payment={payment}
                 user_label={@user_labels[payment.user_id]}
+                places={@places}
                 base={@ub_base}
                 lang={@ub_lang}
               />
@@ -187,6 +189,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     attr :payment, :map, required: true
     attr :user_label, :string, default: nil, doc: "The app's label for the user, else the id"
+    attr :places, :map, required: true, doc: "From `place_labels/0`"
     attr :base, :string, required: true
     attr :lang, :string, required: true
 
@@ -199,7 +202,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
             {@user_label || @payment.user_id}
           </.link>
         </td>
-        <td>{Plan.localized(@payment.plan, :name, @lang)}</td>
+        <td>{plan_title(@payment.plan, @lang, @places)}</td>
         <td dir="ltr">{amount_paid(@payment)}</td>
         <td>
           <.badge tone={tone(@payment.status)}>{status_text(@payment.status)}</.badge>

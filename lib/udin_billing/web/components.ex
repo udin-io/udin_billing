@@ -129,7 +129,8 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
     # The page you are on, in another language: same path and query, other `lang`.
     defp switch_path(%{path: path, query: query}, base, locale) do
-      (path || base) <> "?" <> URI.encode_query(Map.put(query, "lang", locale))
+      (path || base) <>
+        "?" <> URI.encode_query(query |> Map.delete("locale") |> Map.put("lang", locale))
     end
 
     defp shown?(:always, _assigns), do: true
@@ -359,6 +360,36 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     def language("ar"), do: "العربية (Arabic)"
     def language("fr"), do: "Français (French)"
     def language(locale), do: String.upcase(locale)
+
+    @doc """
+    Every place's label by its key (`UdinBilling.Plan.place_key/1`), for `plan_title/3`. It asks
+    the app for its places, so a page calls it once and not once per row.
+    """
+    @spec place_labels() :: %{String.t() => String.t()}
+    def place_labels,
+      do:
+        Map.new(
+          UdinBilling.Config.scope_options(),
+          &{UdinBilling.Plan.place_key(&1.scopes), &1.label}
+        )
+
+    @doc """
+    A plan's name in `lang` with the place it's sold for beside it, e.g. "Monthly Pack • Line A".
+
+    Two places can each have a plan called "Monthly Pack", so the name alone doesn't say which one
+    was bought. Only the name is returned for a plan that works anywhere, and for a place's single
+    unit, whose name already has the place in it.
+    """
+    @spec plan_title(struct(), String.t(), %{String.t() => String.t()}) :: String.t()
+    def plan_title(plan, lang, places) do
+      name = UdinBilling.Plan.localized(plan, :name, lang) || plan.code
+
+      place =
+        if !UdinBilling.UnitPrices.unit_plan?(plan),
+          do: places[UdinBilling.Plan.place_key(plan.scopes)]
+
+      if place, do: "#{name} • #{place}", else: name
+    end
 
     @doc """
     A plan's price as buyers see it, in `locale`: "Free" for the free plan, and where it's

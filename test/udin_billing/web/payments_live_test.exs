@@ -47,6 +47,32 @@ defmodule UdinBilling.Web.PaymentsLiveTest do
     refute has_element?(view, "#payment-#{purchase.id}")
   end
 
+  test "a payment shows the place of its plan, once", %{conn: conn, user: user} do
+    enable_unit_prices()
+    admin = user_fixture(%{admin: true})
+    {:ok, _} = UdinBilling.UnitPrices.set(["north", "north-back"], Decimal.new(20), admin)
+    {:ok, unit} = UdinBilling.UnitPrices.set(["south"], Decimal.new(20), admin)
+
+    pack =
+      plan_fixture(%{
+        name: %{"en" => "Monthly", "ar" => "شهري"},
+        scopes: ["north", "north-back"]
+      })
+
+    [pack_payment, unit_payment] =
+      for {plan, ref} <- [{pack, "ref-pack"}, {unit, "ref-unit"}] do
+        {:ok, payment} = Purchases.record_paid(user.id, plan.id, "fake", ref)
+        payment
+      end
+
+    {:ok, view, _html} = live(conn, "/admin/billing/payments?show=all&lang=ar")
+    assert has_element?(view, "#payment-#{pack_payment.id}", "شهري • North line")
+
+    # A single unit's name already has its place.
+    assert has_element?(view, "#payment-#{unit_payment.id}", "رحلة واحدة South line")
+    refute has_element?(view, "#payment-#{unit_payment.id}", "•")
+  end
+
   test "every payment is one click away", %{conn: conn, purchase: purchase} do
     pay(purchase, "tx-1")
     pay(purchase, "tx-2")

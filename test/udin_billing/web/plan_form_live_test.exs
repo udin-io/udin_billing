@@ -634,6 +634,14 @@ defmodule UdinBilling.Web.PlanFormLiveTest do
       )
     end
 
+    test "the preview opens in the dashboard's language", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/billing/plans/new?lang=ar")
+      assert has_element?(view, ".ub-preview-locale[lang=ar][dir=rtl]")
+
+      {:ok, view, _html} = live(conn, "/admin/billing/plans/new")
+      assert has_element?(view, ".ub-preview-locale[lang=en]")
+    end
+
     test "?lang=ar shows the page in Arabic, with Arabic help and the main button", %{conn: conn} do
       {:ok, view, html} = live(conn, "/admin/billing/plans/new?lang=ar")
 

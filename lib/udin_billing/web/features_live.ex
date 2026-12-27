@@ -271,7 +271,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
                     class="ub-badge ub-badge-neutral"
                     style="margin: 2px"
                   >
-                    {Plan.localized(plan, :name, Config.default_locale())}
+                    {Plan.localized(plan, :name, @ub_lang)}
                   </span>
                 </td>
                 <td>

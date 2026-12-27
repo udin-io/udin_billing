@@ -84,6 +84,27 @@ defmodule UdinBilling.Web.UsersLiveTest do
       refute has_element?(view, "#user-counters th", "Left")
     end
 
+    test "plans are named in Arabic with their place, in the sources and the gift list", %{
+      conn: conn
+    } do
+      put_env(:scope_options, {UdinBilling.Test.ScopeOptions, :places})
+      user = user_fixture()
+
+      plan =
+        plan_fixture(%{
+          name: %{"en" => "Monthly", "ar" => "شهري"},
+          scopes: ["south"],
+          features: %{"rides" => 10}
+        })
+
+      {:ok, _} = UdinBilling.Purchases.record_paid(user.id, plan.id, "fake", "ref-place")
+
+      {:ok, view, _html} = live(conn, "/admin/billing/users?lang=ar&user_id=#{user.id}")
+
+      assert has_element?(view, "#user-sources td", "شهري • South line")
+      assert has_element?(view, "#gift-plan option", "شهري • South line")
+    end
+
     test "the gift form's plan help uses the catalog's own plan name", %{conn: conn} do
       user = user_fixture()
       plan_fixture()
