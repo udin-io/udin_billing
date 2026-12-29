@@ -297,10 +297,11 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
 
         <ul :if={@included != []} class="ub-list" dir={dir(@locale)} lang={@locale}>
           <li :for={item <- @included}>
-            {item.name}<span :if={item.value != true}>: <.feature_value
-                value={item.value}
-                locale={@locale}
-              /></span>
+            {item.name}<span :if={item.value != true}>:
+            <.feature_value
+              value={item.value}
+              locale={@locale}
+            /></span>
           </li>
         </ul>
         <p :if={@included == []} class="ub-muted ub-small" style="margin: 0">
