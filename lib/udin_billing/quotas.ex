@@ -35,7 +35,6 @@ defmodule UdinBilling.Quotas do
   transaction; only the account and lot rows from steps 1–2 may have been created, and
   creating them is safe at any time.
   """
-  require Ash.Query
 
   alias UdinBilling.{
     Account,

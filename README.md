@@ -381,6 +381,7 @@ mix compile --warnings-as-errors
 mix format --check-formatted
 mix ash.codegen --check                  # resources and snapshots agree
 mix gettext.extract --check-up-to-date   # every dashboard text is in the .po files
+mix hex.audit                            # no locked package is retired or has an advisory (Hex 2.5+)
 mix test
 ```
 

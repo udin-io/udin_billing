@@ -35,7 +35,11 @@ defmodule UdinBilling.StorePlansTest do
       plan =
         Ash.create!(
           Plan,
-          store_plan(%{price: Decimal.new(99), currency: "EGP", original_price: Decimal.new(150)}),
+          store_plan(%{
+            price: Decimal.new(99),
+            currency: "EGP",
+            original_price: Decimal.new(150)
+          }),
           authorize?: false
         )
 

@@ -41,7 +41,7 @@ defmodule Mix.Tasks.UdinBilling.Catalog.Import do
   defp report(changes, dry_run?) do
     case UdinBilling.Catalog.describe(changes) do
       [] -> Mix.shell().info("The database already matches the catalog.")
-      lines -> Enum.each(lines, &Mix.shell().info/1)
+      lines -> Enum.each(lines, fn line -> Mix.shell().info(line) end)
     end
 
     if dry_run?, do: Mix.shell().info("Dry run: nothing changed.")

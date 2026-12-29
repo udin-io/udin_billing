@@ -18,8 +18,6 @@ defmodule UdinBilling.Feature do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
-  require Ash.Query
-
   @type kind :: :switch | :counter
 
   postgres do
